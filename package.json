@@ -4,6 +4,6 @@
   "packageManager": "pnpm@12.6.0",
   "scripts": {
     "postinstall": "pnpm --filter @allied-chatting/backend exec prisma contract emit",
-    "dev": "pnpm --filter @allied-chatting/backend db:init && pnpm --filter @allied-chatting/backend dev"
+    "dev": "pnpm --filter @allied-chatting/backend db:init && pnpm -r --parallel dev"
   }
 }
