@@ -1,0 +1,43 @@
+services:
+  website:
+    build:
+      context: .
+      dockerfile: website/Dockerfile
+    environment:
+      API_URL: http://backend:3002
+    ports:
+      - "127.0.0.1:3101:3101"
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://allied:local@db:5432/allied
+    ports:
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: allied
+      POSTGRES_USER: allied
+      POSTGRES_PASSWORD: local
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/prisma/enable-vector.sql:/docker-entrypoint-initdb.d/10-vector.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "allied", "-d", "allied"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
