@@ -16,11 +16,14 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql://allied:local@db:5432/allied
+      OLLAMA_URL: http://ollama:11434
     ports:
       - "127.0.0.1:3002:3002"
     depends_on:
       db:
         condition: service_healthy
+      models:
+        condition: service_completed_successfully
 
   db:
     image: pgvector/pgvector:pg17
@@ -38,6 +41,32 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  ollama:
+    image: alpine/ollama:0.40.17
+    ports:
+      - "127.0.0.1:11435:11434"
+    volumes:
+      - ./.data/ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  models:
+    image: alpine/ollama:0.40.17
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for model in nomic-embed-text qwen3:1.7b; do
+          ollama show "$$model" >/dev/null 2>&1 || ollama pull "$$model"
+        done
 
 volumes:
   pgdata:
