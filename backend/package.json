@@ -4,16 +4,20 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": { "types": "./index.ts" }
+    ".": {
+      "types": "./src/app.ts"
+    }
   },
   "scripts": {
-    "dev": "node --watch index.ts",
+    "dev": "node --watch src/server.ts",
     "db:init": "prisma db init",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@elysia/node": "1.4.6",
+    "@prisma/orm-extension-pgvector": "8.0.0-rc.25",
     "@prisma/orm-postgres": "8.0.0-rc.25",
+    "dotenv": "16.6.1",
     "elysia": "1.4.32",
     "pg": "^8.0.0"
   },

@@ -9,5 +9,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "prisma/contract.d.ts"]
+  "include": ["src/**/*.ts", "prisma.config.ts", "prisma/contract.d.ts"]
 }
