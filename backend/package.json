@@ -6,7 +6,8 @@
   "exports": {
     ".": {
       "types": "./src/app.ts"
-    }
+    },
+    "./upload-policy": "./src/http/upload-policy.ts"
   },
   "scripts": {
     "dev": "node --watch src/server.ts",
