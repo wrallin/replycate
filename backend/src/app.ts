@@ -2,6 +2,7 @@ import { node } from "@elysia/node";
 import { Elysia } from "elysia";
 import { checkDatabase } from "./infra/db.ts";
 import { projectController } from "./modules/projects/project.controller.ts";
+import { sourceController } from "./modules/sources/source.controller.ts";
 
 export const app = new Elysia({ adapter: node(), prefix: "/api" })
   .onError(({ code, error, status }) => {
@@ -17,6 +18,7 @@ export const app = new Elysia({ adapter: node(), prefix: "/api" })
       return status(503, { database: "unavailable" } as const);
     }
   })
-  .use(projectController);
+  .use(projectController)
+  .use(sourceController);
 
 export type App = typeof app;

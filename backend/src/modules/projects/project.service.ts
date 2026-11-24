@@ -35,6 +35,13 @@ export class ProjectService {
       const lockedProject = await project.forUpdate().first();
       if (!lockedProject) throw new NotFound("Проект не найден.");
 
+      // Delete project data while its version and section links still exist.
+      await tx.execute(tx.raw.sql`
+        DELETE FROM "data" AS d
+        USING "SourceSection" AS section, "SourceVersion" AS version, "Source" AS source
+        WHERE d.id = section.id AND section."versionId" = version.id
+          AND version."sourceId" = source.id AND source."projectId" = ${id}
+      `.affectedCount().build());
       await project.deleteAll();
     });
   }
