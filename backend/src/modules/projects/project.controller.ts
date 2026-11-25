@@ -1,4 +1,5 @@
 import { Elysia, status } from "elysia";
+import { SearchQueryDto } from "../search/search.dto.ts";
 import { ProjectNameDto, ProjectParamsDto } from "./project.dto.ts";
 import { projectModule } from "./project.module.ts";
 
@@ -17,4 +18,6 @@ export const projectController = new Elysia({ name: "projects.controller" })
   .delete("/projects/:projectId", async ({ projectService, params }) => {
     await projectService.delete(params.projectId);
     return status(204);
-  }, { params: ProjectParamsDto });
+  }, { params: ProjectParamsDto })
+  .get("/projects/:projectId/search", ({ projectService, params, query }) =>
+    projectService.search(params.projectId, query.query, query.limit), { params: ProjectParamsDto, query: SearchQueryDto });

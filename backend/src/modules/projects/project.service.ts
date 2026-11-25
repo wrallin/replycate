@@ -1,12 +1,15 @@
 import { NotFound } from "../../errors.ts";
 import type { Database } from "../../infra/db.ts";
+import type { search } from "../search/search.ts";
 import type { ProjectNameDto } from "./project.dto.ts";
 
 export class ProjectService {
   private readonly db: Database;
+  private readonly searchDocuments: typeof search;
 
-  constructor(db: Database) {
+  constructor(db: Database, searchDocuments: typeof search) {
     this.db = db;
+    this.searchDocuments = searchDocuments;
   }
 
   list() {
@@ -21,6 +24,11 @@ export class ProjectService {
     const project = await this.db.orm.public.Project.first({ id });
     if (!project) throw new NotFound("Проект не найден.");
     return project;
+  }
+
+  async search(id: number, query: string, limit?: number) {
+    await this.get(id);
+    return this.searchDocuments(query.trim(), id, limit);
   }
 
   async rename(id: number, { name }: ProjectNameDto) {
