@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 import { checkDatabase } from "./infra/db.ts";
 import { projectController } from "./modules/projects/project.controller.ts";
 import { sourceController } from "./modules/sources/source.controller.ts";
+import { chatController } from "./modules/chats/chat.controller.ts";
 
 export const app = new Elysia({ adapter: node(), prefix: "/api" })
   .onError(({ code, error, status }) => {
@@ -19,6 +20,7 @@ export const app = new Elysia({ adapter: node(), prefix: "/api" })
     }
   })
   .use(projectController)
-  .use(sourceController);
+  .use(sourceController)
+  .use(chatController);
 
 export type App = typeof app;
