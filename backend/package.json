@@ -11,6 +11,8 @@
   },
   "scripts": {
     "dev": "node --watch src/server.ts",
+    "import:md": "node scripts/import-markdown.ts",
+    "embed:missing": "node scripts/backfill-vectors.ts",
     "db:init": "prisma db init",
     "typecheck": "tsc --noEmit"
   },
