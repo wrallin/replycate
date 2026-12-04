@@ -1,7 +1,10 @@
 import { Elysia } from "elysia";
+import { container } from "../../infra/container.ts";
 import { requireAuth } from "../auth/auth.middleware.ts";
 import { ProjectParamsDto } from "./project.dto.ts";
-import { projectService } from "./project.service.ts";
+import { ProjectService } from "./project.service.ts";
+
+const projectService = container.get(ProjectService);
 
 export const requireProject = new Elysia({ name: "projects.middleware" })
   .use(requireAuth)

@@ -1,7 +1,10 @@
 import { Elysia, status } from "elysia";
+import { container } from "../../infra/container.ts";
 import { LoginDto, RegisterDto } from "./auth.dto.ts";
 import { getSessionToken } from "./auth.middleware.ts";
-import { authService, sessionMaxAge } from "./auth.service.ts";
+import { AuthService, sessionMaxAge } from "./auth.service.ts";
+
+const authService = container.get(AuthService);
 
 export const authController = new Elysia({
   name: "auth.controller",

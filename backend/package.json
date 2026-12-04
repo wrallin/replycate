@@ -10,14 +10,13 @@
     "./upload-policy": "./src/http/upload-policy.ts"
   },
   "scripts": {
-    "dev": "node --watch src/server.ts",
-    "db:init": "prisma db init",
-    "typecheck": "tsc --noEmit"
+    "dev": "bun --watch src/server.ts",
+    "db:emit": "bun --bun prisma contract emit",
+    "db:init": "bun --bun prisma db init",
+    "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
-    "@elysia/jwt": "^1.4.2",
-    "@elysia/node": "1.4.6",
-    "@noble/hashes": "^2.4.0",
+    "@needle-di/core": "^1.2.1",
     "@prisma/orm-extension-pgvector": "8.0.0-rc.25",
     "@prisma/orm-postgres": "8.0.0-rc.25",
     "dotenv": "16.6.1",

@@ -17,5 +17,5 @@ export type Source = DataOf<ProjectRoutes["sources"]["get"]>[number];
 export type Document = DataOf<SourceRoutes["get"]>;
 export type Version = DataOf<SourceRoutes["versions"]["get"]>[number];
 export type Autotest = DataOf<ProjectRoutes["tests"]["get"]>[number];
-export type AutotestFields = Pick<Autotest, "question" | "requiredFiles">;
+export type AutotestFields = Parameters<ProjectRoutes["tests"]["post"]>[0];
 export type AutotestResult = DataOf<AutotestRoutes["run"]["post"]>;

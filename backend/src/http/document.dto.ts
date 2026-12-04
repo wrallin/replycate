@@ -11,3 +11,5 @@ export const DocumentInputDto = t.Union([
     text: t.String({ minLength: 1, maxLength: maxUploadBytes }),
   }),
 ]);
+
+export type DocumentInputDto = typeof DocumentInputDto.static;

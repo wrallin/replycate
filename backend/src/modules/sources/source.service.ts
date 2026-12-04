@@ -2,19 +2,22 @@ import { createHash } from "node:crypto";
 import type { CreateInput } from "@prisma/orm-postgres/orm-client";
 import { status } from "elysia";
 import type { Contract } from "../../../prisma/contract.d.ts";
-import { db, type Database } from "../../infra/db.ts";
-import type { ParsedDocument } from "./document.ts";
-import { embedSections } from "./sections.ts";
+import type { DocumentInputDto } from "../../http/document.dto.ts";
+import { readDocument } from "../../http/document.ts";
+import { AIError, type AiService } from "../../infra/ai.ts";
+import type { Database } from "../../infra/db.ts";
+import type { ParsedDocument, Section } from "./document.ts";
 
 type VersionContent = { number: number; hash: string; text: string };
+type IndexedSection = Section & { page: string; context_vector: number[] | null };
 
-class SourceService {
+export class SourceService {
   private readonly db: Database;
-  private readonly embed: typeof embedSections;
+  private readonly ai: AiService;
 
-  constructor(db: Database, embed: typeof embedSections) {
+  constructor(db: Database, ai: AiService) {
     this.db = db;
-    this.embed = embed;
+    this.ai = ai;
   }
 
   async list(projectId: number) {
@@ -63,10 +66,7 @@ class SourceService {
         .orderBy(version => version.number.desc()))
       .first();
 
-    if (!source) {
-      throw status(404, { error: "Source not found." });
-    }
-
+    if (!source) throw status(404, { error: "Source not found." });
     return source.versions;
   }
 
@@ -84,7 +84,17 @@ class SourceService {
       .first();
   }
 
-  async saveDocument(projectId: number, document: ParsedDocument, sourceId?: number, keepSourceTitle = false) {
+  async create(projectId: number, body: DocumentInputDto) {
+    return this.saveDocument(projectId, await readDocument(body));
+  }
+
+  async replace(projectId: number, sourceId: number, body: DocumentInputDto) {
+    const document = await readDocument(body);
+    const keepSourceTitle = "file" in body && body.path === undefined;
+    return this.saveDocument(projectId, document, sourceId, keepSourceTitle);
+  }
+
+  private async saveDocument(projectId: number, document: ParsedDocument, sourceId?: number, keepSourceTitle = false) {
     const hash = createHash("sha256").update(document.text).digest("hex");
     const source = await this.findActiveSource(projectId, document.title, sourceId);
 
@@ -111,8 +121,28 @@ class SourceService {
     }
 
     const version = { number: (latest?.number ?? 0) + 1, hash, text: document.text };
-    const sections = await this.embed(document.page, document.sections);
+    const sections = await this.embedSections(document.page, document.sections);
     return this.saveVersion(projectId, source?.id, title, version, sections);
+  }
+
+  private async embedSections(page: string, sections: Section[]) {
+    const rows: IndexedSection[] = [];
+    let embeddingsAvailable = true;
+    for (const { title, context } of sections) {
+      let contextVector: number[] | null = null;
+      if (embeddingsAvailable) {
+        const heading = title === page ? page : `${page}\n${title}`;
+        try {
+          contextVector = await this.ai.embed(`${heading}\n${context}`);
+        } catch (error) {
+          if (!(error instanceof AIError)) throw error;
+          embeddingsAvailable = false;
+          console.warn("Saving source with keyword search.", error.message);
+        }
+      }
+      rows.push({ page, title, context, context_vector: contextVector });
+    }
+    return rows;
   }
 
   private async saveVersion(
@@ -120,7 +150,7 @@ class SourceService {
     sourceId: number | undefined,
     title: string,
     version: VersionContent,
-    sections: Awaited<ReturnType<typeof embedSections>>,
+    sections: IndexedSection[],
   ) {
     const rows = sections.map((section, position) => ({ ...section, position }));
 
@@ -207,5 +237,3 @@ class SourceService {
     });
   }
 }
-
-export const sourceService = new SourceService(db, embedSections);

@@ -16,7 +16,7 @@ function decodeUploadText(buffer: ArrayBuffer, preserveBom = false): string {
   return text;
 }
 
-export async function readDocument(body: typeof DocumentInputDto.static) {
+export async function readDocument(body: DocumentInputDto) {
   if (!("file" in body)) return parseDocument(body.title, body.text);
 
   const { file, path } = body;

@@ -1,25 +1,25 @@
 import { status } from "elysia";
-import { db, type Database } from "../../infra/db.ts";
-import { search } from "../search/search.ts";
-import { readDeployment } from "./deployment.ts";
-import { formatAutotest } from "./autotests/autotests.service.ts";
+import type { Database } from "../../infra/db.ts";
+import type { SearchService } from "../search/search.service.ts";
+import type { DeploymentService } from "./deployment.service.ts";
 import type { ProjectNameDto } from "./project.dto.ts";
 
 const projectFields = ["id", "name", "ownerId", "systemPrompt", "draftSystemPrompt"] as const;
 
-class ProjectService {
+export class ProjectService {
   private readonly db: Database;
-  private readonly searchDocuments: typeof search;
+  private readonly deployment: DeploymentService;
+  private readonly searchService: SearchService;
 
-  constructor(db: Database, searchDocuments: typeof search) {
+  constructor(db: Database, deployment: DeploymentService, searchService: SearchService) {
     this.db = db;
-    this.searchDocuments = searchDocuments;
+    this.deployment = deployment;
+    this.searchService = searchService;
   }
 
   private projectsWithAutotests(ownerId: number) {
     return this.db.orm.public.Project.where({ ownerId }).select(...projectFields)
-      .include("autotests", tests => tests.select("id", "question").orderBy(test => test.position.asc())
-        .include("requiredFiles", files => files.select("path").orderBy(file => file.position.asc())));
+      .include("autotests", tests => tests.select("id", "question", "expectedWords").orderBy(test => test.position.asc()));
   }
 
   async list(ownerId: number) {
@@ -29,13 +29,12 @@ class ProjectService {
       .include("chats", chats => chats.count())
       .all();
 
-    const list = [];
-    for (const project of projects) {
-      const { sources, chats, autotests, ...fields } = project;
-      const testCases = autotests.map(formatAutotest);
-      list.push({ ...fields, testCases, materialCount: Number(sources), chatCount: Number(chats) });
-    }
-    return list;
+    return projects.map(({ sources, chats, autotests, ...fields }) => ({
+      ...fields,
+      testCases: autotests,
+      materialCount: Number(sources),
+      chatCount: Number(chats),
+    }));
   }
 
   async create(ownerId: number, { name }: ProjectNameDto) {
@@ -53,19 +52,19 @@ class ProjectService {
     const project = await this.projectsWithAutotests(ownerId).where({ id }).first();
     if (!project) throw status(404, { error: "Project not found." });
     const { autotests, ...fields } = project;
-    return { ...fields, testCases: autotests.map(formatAutotest) };
+    return { ...fields, testCases: autotests };
   }
 
   async search(ownerId: number, id: number, query: string, limit?: number) {
-    const { staged } = await readDeployment(id, ownerId);
-    return this.searchDocuments(query.trim(), id, staged.materials, limit);
+    const { staged } = await this.deployment.readDeployment(id, ownerId);
+    return this.searchService.findPassages(query.trim(), id, staged.materials, limit);
   }
 
   async rename(ownerId: number, id: number, { name }: ProjectNameDto) {
     const project = await this.projectsWithAutotests(ownerId).where({ id }).update({ name: name.trim() });
     if (!project) throw status(404, { error: "Project not found." });
     const { autotests, ...fields } = project;
-    return { ...fields, testCases: autotests.map(formatAutotest) };
+    return { ...fields, testCases: autotests };
   }
 
   async setSystemPrompt(ownerId: number, id: number, systemPrompt: string) {
@@ -82,5 +81,3 @@ class ProjectService {
     if (!deleted) throw status(404, { error: "Project not found." });
   }
 }
-
-export const projectService = new ProjectService(db, search);

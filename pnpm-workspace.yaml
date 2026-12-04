@@ -1,7 +1,0 @@
-packages:
-  - website
-  - backend
-
-allowBuilds:
-  esbuild: true
-  sharp: true

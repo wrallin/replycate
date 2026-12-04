@@ -1,19 +1,22 @@
 import { Elysia, status } from "elysia";
+import { container } from "../../../infra/container.ts";
 import { DeploymentRevisionDto } from "../project.dto.ts";
 import { AutotestDto, AutotestParamsDto } from "./autotests.dto.ts";
 import { requireProject } from "../project.middleware.ts";
-import { createAutotest, deleteAutotest, editAutotest, listAutotests, runAutotest } from "./autotests.service.ts";
+import { AutotestService } from "./autotests.service.ts";
+
+const autotestService = container.get(AutotestService);
 
 export const autotestsController = new Elysia({ name: "projects.autotests.controller" })
   .use(requireProject)
-  .get("/projects/:projectId/tests", async ({ project }) => listAutotests(project.id))
+  .get("/projects/:projectId/tests", async ({ project }) => autotestService.list(project.id))
   .post("/projects/:projectId/tests", async ({ project, body }) =>
-    status(201, await createAutotest(project.id, body)), { body: AutotestDto })
+    status(201, await autotestService.create(project.id, body)), { body: AutotestDto })
   .put("/projects/:projectId/tests/:autotestId", async ({ project, params, body }) =>
-    editAutotest(project.id, params.autotestId, body), { params: AutotestParamsDto, body: AutotestDto })
+    autotestService.update(project.id, params.autotestId, body), { params: AutotestParamsDto, body: AutotestDto })
   .delete("/projects/:projectId/tests/:autotestId", async ({ project, params }) => {
-    await deleteAutotest(project.id, params.autotestId);
+    await autotestService.delete(project.id, params.autotestId);
     return status(204);
   }, { params: AutotestParamsDto })
   .post("/projects/:projectId/tests/:autotestId/run", async ({ project, params, body }) =>
-    runAutotest(project.id, params.autotestId, body), { params: AutotestParamsDto, body: DeploymentRevisionDto });
+    autotestService.run(project.id, params.autotestId, body), { params: AutotestParamsDto, body: DeploymentRevisionDto });

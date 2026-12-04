@@ -15,3 +15,4 @@ export const db = postgres({
 });
 
 export type Database = typeof db;
+export type SqlClient = Pick<pg.Pool, "query">;

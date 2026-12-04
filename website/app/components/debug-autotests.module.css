@@ -58,39 +58,6 @@
   background: var(--panel);
 }
 .editor .actions { justify-content: flex-end; }
-.materialPicker {
-  display: grid;
-  min-width: 0;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.materialPicker legend {
-  margin-bottom: 6px;
-  padding: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.materialOptions {
-  max-height: 12rem;
-  overflow: auto;
-  padding: 3px;
-  border: 1px solid var(--seam);
-  border-radius: var(--control-radius);
-  background: var(--well);
-}
-.materialOptions .materialOption {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 4px;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.materialOption:hover { background: var(--panel); }
-.materialOption input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
 .answers { font-size: 13px; }
 .answers summary { width: fit-content; color: var(--muted); cursor: pointer; }
 .answers summary span { margin-right: 12px; }
@@ -110,7 +77,7 @@
 .comparison > div { min-width: 0; padding: 12px; background: var(--well); }
 .comparison h4 { margin: 0 0 5px; font-size: 12px; font-weight: 560; }
 .comparison p { color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
-.references {
+.expectations {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 10px;
@@ -119,4 +86,4 @@
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
-.references dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.expectations dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }

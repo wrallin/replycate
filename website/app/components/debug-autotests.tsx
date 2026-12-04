@@ -5,36 +5,28 @@ import { api } from "../../api/client";
 import type { Autotest, AutotestFields, AutotestResult } from "../../api/types";
 import { Icon } from "./icons";
 import { Button } from "./ui/button";
-import { Input, Textarea } from "./ui/field";
+import { Textarea } from "./ui/field";
 import styles from "./debug-autotests.module.css";
 
 type AutotestRun = { state: "running" } | { state: "error" } | { state: "finished"; result: AutotestResult; expanded: boolean };
 
-function AutotestEditor({ test, files, onClose, onSave, onDelete }: {
+function AutotestEditor({ test, onClose, onSave, onDelete }: {
   test?: Autotest;
-  files: string[];
   onClose: () => void;
   onSave: (fields: AutotestFields) => Promise<void>;
   onDelete?: () => Promise<void>;
 }) {
   const [question, setQuestion] = useState(test?.question ?? "");
-  const [requiredFiles, setRequiredFiles] = useState(test?.requiredFiles ?? []);
-  const [query, setQuery] = useState("");
+  const [expectations, setExpectations] = useState(test?.expectedWords.join("\n") ?? "");
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
-  const savedPaths = test?.requiredFiles ?? [];
-  const choices = Array.from(new Set([...savedPaths, ...files]));
-  const search = query.trim().toLowerCase();
-  const filteredFiles = choices.filter(path => path.toLowerCase().includes(search));
-  const canSave = Boolean(question.trim() && requiredFiles.length);
+  const expectedWords = [...new Set(expectations.split(/[,\n]/).map(word => word.trim()).filter(Boolean))];
+  const invalidExpectations = expectedWords.length > 20 || expectedWords.some(word => [...word].length > 200);
+  const canSave = Boolean(question.trim() && expectedWords.length && !invalidExpectations);
 
   useEffect(() => { input.current?.focus(); }, []);
-
-  function chooseFile(path: string, selected: boolean) {
-    setRequiredFiles(current => selected ? [...current, path] : current.filter(file => file !== path));
-  }
 
   async function submit() {
     if (busy || (!deleting && !canSave)) return;
@@ -42,7 +34,7 @@ function AutotestEditor({ test, files, onClose, onSave, onDelete }: {
     setError("");
     try {
       if (deleting && onDelete) await onDelete();
-      else await onSave({ question: question.trim(), requiredFiles });
+      else await onSave({ question: question.trim(), expectedWords });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Something went wrong. Try again.");
       setBusy(false);
@@ -60,28 +52,14 @@ function AutotestEditor({ test, files, onClose, onSave, onDelete }: {
             <Textarea ref={input} value={question} onChange={(event) => setQuestion(event.target.value)} required
               maxLength={2000} rows={2} readOnly={busy} />
           </label>
-          <fieldset className={styles.materialPicker} disabled={busy}>
-            <legend>Answer must cite</legend>
-            {choices.length > 8 && (
-              <Input aria-label="Find a material" placeholder="Find a material…" value={query}
-                onChange={event => setQuery(event.target.value)} />
-            )}
-            {filteredFiles.length > 0 ? (
-              <div className={styles.materialOptions}>
-                {filteredFiles.map(path => {
-                  const selected = requiredFiles.includes(path);
-                  return (
-                    <label className={styles.materialOption} key={path}>
-                      <Input variant="plain" type="checkbox" checked={selected} disabled={!selected && requiredFiles.length >= 5}
-                        onChange={event => chooseFile(path, event.target.checked)} />
-                      <span>{path}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            ) : <p>{choices.length ? "No matching materials." : "Add a material to the project first."}</p>}
-            {choices.length > 5 && <p className="subtle" role="status">{requiredFiles.length} of 5 selected</p>}
-          </fieldset>
+          <label>Expected words or phrases
+            <Textarea value={expectations} onChange={(event) => setExpectations(event.target.value)} required
+              rows={4} readOnly={busy} aria-describedby="expected-words-help" aria-invalid={invalidExpectations} />
+          </label>
+          <p className={invalidExpectations ? "error-text" : "subtle"} id="expected-words-help">
+            {invalidExpectations ? "Use up to 20 entries and 200 characters per entry."
+              : "Separate words or phrases with commas or new lines. The answer must contain every entry, regardless of case."}
+          </p>
         </>
       )}
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -127,23 +105,19 @@ function AutotestAnswer({ title, result }: {
     <div>
       <h4>{title}</h4>
       <p>{result.answer}</p>
-      <dl className={styles.references}>
-        <dt>Cited</dt><dd>{result.citedFiles.join(", ") || "None"}</dd>
-        {result.missingFiles.length > 0 && <><dt>Missing</dt><dd>{result.missingFiles.join(", ")}</dd></>}
-        {result.ambiguousFiles.length > 0 && <>
-          <dt>Ambiguous</dt><dd>{result.ambiguousFiles.join(", ")}<br />Edit the autotest and select the exact path.</dd>
-        </>}
+      <dl className={styles.expectations}>
+        <dt>Matched</dt><dd>{result.matchedWords.join(", ") || "None"}</dd>
+        {result.missingWords.length > 0 && <><dt>Missing</dt><dd>{result.missingWords.join(", ")}</dd></>}
       </dl>
     </div>
   );
 }
 
-export function DebugAutotests({ projectId, revision, hasStagedChanges, initialAutotests, files }: {
+export function DebugAutotests({ projectId, revision, hasStagedChanges, initialAutotests }: {
   projectId: number;
   revision: string;
   hasStagedChanges: boolean;
   initialAutotests: Autotest[];
-  files: string[];
 }) {
   const autotestsApi = api.projects({ projectId }).tests;
   const [tests, setTests] = useState(initialAutotests);
@@ -244,7 +218,7 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
     }
   }
 
-  const runnableTests = tests.filter(test => test.requiredFiles.length > 0);
+  const runnableTests = tests.filter(test => test.expectedWords.length > 0);
   const editing = editor !== null;
   const busy = progress !== "";
   const canRun = !busy && !editing && !stale;
@@ -273,7 +247,7 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
         <Button type="button" variant="plain" onClick={() => window.location.reload()}>Reload</Button>
       </div>}
       {tests.length >= 30 && <p className="subtle">30-test limit reached.</p>}
-      {editor === "new" && <AutotestEditor files={files} onClose={() => setEditor(null)} onSave={(fields) => saveAutotest(undefined, fields)} />}
+      {editor === "new" && <AutotestEditor onClose={() => setEditor(null)} onSave={(fields) => saveAutotest(undefined, fields)} />}
       {!tests.length && !editing && <p className="empty-result">No autotests yet.</p>}
       {!!tests.length && (
         <ul className={styles.list}>
@@ -281,16 +255,16 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
             if (editor === test.id) {
               return (
                 <li key={test.id}>
-                  <AutotestEditor test={test} files={files} onSave={fields => saveAutotest(test.id, fields)}
+                  <AutotestEditor test={test} onSave={fields => saveAutotest(test.id, fields)}
                     onDelete={() => deleteAutotest(test)} onClose={() => setEditor(null)} />
                 </li>
               );
             }
 
             const result = runs[test.id];
-            const expectation = test.requiredFiles.length
-              ? `Must cite ${test.requiredFiles.join(", ")}`
-              : "Edit this test to choose materials.";
+            const expectation = test.expectedWords.length
+              ? `Must contain ${test.expectedWords.join(", ")}`
+              : "Edit this test to add expected words or phrases.";
             return (
               <li key={test.id}>
                 <div className={styles.row}>
@@ -301,7 +275,7 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
                   <div className={styles.actions}>
                     <Button type="button" variant="ghost" size="compact" disabled={busy || editing}
                       aria-label={`Edit test: ${test.question}`} onClick={(event) => openEditor(test.id, event.currentTarget)}>Edit</Button>
-                    <Button type="button" size="compact" disabled={!canRun || !test.requiredFiles.length} aria-label={`Run test: ${test.question}`}
+                    <Button type="button" size="compact" disabled={!canRun || !test.expectedWords.length} aria-label={`Run test: ${test.question}`}
                       onClick={() => void runAutotests([test], true)}>Run</Button>
                   </div>
                 </div>

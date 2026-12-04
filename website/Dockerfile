@@ -1,7 +1,7 @@
-FROM node:24-bookworm-slim
+FROM oven/bun:1.4.5
 WORKDIR /repo
-RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile
+RUN bun install --frozen-lockfile && bun pm cache rm
+WORKDIR /repo/website
 EXPOSE 3101
-CMD ["pnpm", "--filter", "@allied-chatting/website", "dev"]
+CMD ["bun", "run", "dev"]

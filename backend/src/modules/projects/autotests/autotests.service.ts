@@ -1,206 +1,125 @@
 import { randomUUID } from "node:crypto";
-import { posix } from "node:path";
 import { status } from "elysia";
-import { db, type Database } from "../../../infra/db.ts";
-import { answer } from "../../search/answer.ts";
-import { search, type SearchHit } from "../../search/search.ts";
-import { readDeployment, type BotConfig } from "../deployment.ts";
+import type { Database } from "../../../infra/db.ts";
+import type { SearchService, SearchHit } from "../../search/search.service.ts";
+import type { BotConfig, DeploymentService } from "../deployment.service.ts";
 import type { DeploymentRevisionDto } from "../project.dto.ts";
 import type { AutotestDto } from "./autotests.dto.ts";
 
-type Autotest = { id: string; question: string; requiredFiles: string[] };
+const autotestFields = ["id", "question", "expectedWords"] as const;
+type Autotest = { id: string; question: string; expectedWords: readonly string[] };
 
-export function formatAutotest(test: { id: string; question: string; requiredFiles: { path: string }[] }): Autotest {
-  return { id: test.id, question: test.question, requiredFiles: test.requiredFiles.map(file => file.path) };
+function splitExpectedWords(entries: readonly string[]) {
+  const words = entries.flatMap(entry => entry.split(/[,\n]/)).map(word => word.trim()).filter(Boolean);
+  return [...new Set(words)];
 }
 
-function autotestsWithFiles(projectId: number) {
-  return db.orm.public.Autotest.where({ projectId }).select("id", "question")
-    .include("requiredFiles", files => files.select("path").orderBy(file => file.position.asc()));
+function cleanFields({ question, expectedWords }: AutotestDto) {
+  const words = splitExpectedWords(expectedWords);
+  if (words.length < 1 || words.length > 20) {
+    throw status(422, { error: "Enter between 1 and 20 expected words or phrases." });
+  }
+  return { question: question.trim(), expectedWords: words };
 }
 
-export async function listAutotests(projectId: number) {
-  const autotests = await autotestsWithFiles(projectId).orderBy(test => test.position.asc()).all();
-  return autotests.map(formatAutotest);
+function normalize(text: string) {
+  return text.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " ");
 }
 
-async function validateRequiredFiles(
-  client: Pick<Database, "orm">,
-  projectId: number,
-  body: AutotestDto,
-  previouslyRequired: string[] = [],
-) {
-  const activeSources = client.orm.public.Source.where({ projectId, archivedAt: null });
-  if ("sourceIds" in body) {
-    const requestedIds = body.sourceIds;
-    const sources = await activeSources
-      .where(source => source.id.in(requestedIds))
-      .select("id", "title")
-      .all();
+const wordCharacter = "[\\p{L}\\p{M}\\p{N}\\p{Pc}]";
 
-    const requiredFiles: string[] = [];
-    for (const sourceId of requestedIds) {
-      const source = sources.find(item => item.id === sourceId);
-      if (!source) {
-        throw status(422, { error: "Choose active materials from this project." });
-      }
-      requiredFiles.push(source.title);
-    }
-    return requiredFiles;
+export class AutotestService {
+  private readonly db: Database;
+  private readonly deployment: DeploymentService;
+  private readonly search: SearchService;
+
+  constructor(db: Database, deployment: DeploymentService, search: SearchService) {
+    this.db = db;
+    this.deployment = deployment;
+    this.search = search;
   }
 
-  const { requiredFiles } = body;
-  const addedPaths = requiredFiles.filter(path => !previouslyRequired.includes(path));
-  if (addedPaths.length === 0) return requiredFiles;
-
-  const sources = await activeSources.where(source => source.title.in(addedPaths)).select("id").all();
-  if (sources.length !== addedPaths.length) {
-    throw status(422, { error: "Choose active materials from this project." });
+  private autotestsForProject(projectId: number) {
+    return this.db.orm.public.Autotest.where({ projectId }).select(...autotestFields);
   }
-  return requiredFiles;
-}
 
-function fileRows(paths: string[]) {
-  return paths.map((path, position) => ({ path, position }));
-}
+  async list(projectId: number): Promise<Autotest[]> {
+    const tests = await this.autotestsForProject(projectId).orderBy(test => test.position.asc()).all();
+    return tests.map(test => ({ ...test, expectedWords: splitExpectedWords(test.expectedWords) }));
+  }
 
-export async function createAutotest(projectId: number, body: AutotestDto) {
-  return db.transaction(async tx => {
-    const project = await tx.orm.public.Project.where({ id: projectId }).select("id").forNoKeyUpdate().first();
-    if (!project) throw status(404, { error: "Project not found." });
+  async create(projectId: number, body: AutotestDto) {
+    const fields = cleanFields(body);
+    return this.db.transaction(async tx => {
+      const project = await tx.orm.public.Project.where({ id: projectId }).select("id").forNoKeyUpdate().first();
+      if (!project) throw status(404, { error: "Project not found." });
 
-    const autotests = await tx.orm.public.Autotest.where({ projectId })
-      .select("position").orderBy(test => test.position.desc()).all();
-    if (autotests.length >= 30) throw status(409, { error: "This project already has 30 tests." });
+      const autotests = await tx.orm.public.Autotest.where({ projectId })
+        .select("position").orderBy(test => test.position.desc()).all();
+      if (autotests.length >= 30) throw status(409, { error: "This project already has 30 tests." });
 
-    const position = (autotests[0]?.position ?? -1) + 1;
-    const requiredFiles = await validateRequiredFiles(tx, projectId, body);
-    const question = body.question.trim();
-    const { id } = await tx.orm.public.Autotest.create({
-      id: randomUUID(), projectId, question, position,
-      requiredFiles: files => files.create(fileRows(requiredFiles)),
+      const position = (autotests[0]?.position ?? -1) + 1;
+      return tx.orm.public.Autotest.select(...autotestFields).create({
+        id: randomUUID(), projectId, position, ...fields,
+      });
     });
-    return { id, question, requiredFiles };
-  });
-}
-
-export async function editAutotest(projectId: number, id: string, body: AutotestDto) {
-  return db.transaction(async tx => {
-    const autotest = tx.orm.public.Autotest.where({ id, projectId });
-    const existing = await autotest.select("id").forNoKeyUpdate().first();
-    if (!existing) throw status(404, { error: "Test not found." });
-
-    const files = tx.orm.public.AutotestFile.where({ autotestId: id });
-    const previousFiles = await files.select("path").all();
-    const previousPaths = previousFiles.map(file => file.path);
-    const requiredFiles = await validateRequiredFiles(tx, projectId, body, previousPaths);
-    const question = body.question.trim();
-
-    await files.deleteAndCount();
-    await autotest.update({
-      question,
-      requiredFiles: rows => rows.create(fileRows(requiredFiles)),
-    });
-    return { id, question, requiredFiles };
-  });
-}
-
-export async function deleteAutotest(projectId: number, id: string) {
-  const deleted = await db.orm.public.Autotest.where({ id, projectId }).deleteAndCount();
-  if (!deleted) throw status(404, { error: "Test not found." });
-}
-
-export async function runAutotest(projectId: number, id: string, { revision }: DeploymentRevisionDto) {
-  const row = await autotestsWithFiles(projectId).where({ id }).first();
-  if (!row) throw status(404, { error: "Test not found." });
-  const test = formatAutotest(row);
-  if (test.requiredFiles.length === 0) throw status(422, { error: "Choose the materials this test should cite." });
-  const deployment = await readDeployment(projectId);
-  if (deployment.revision !== revision) {
-    throw status(409, { error: "The project changed. Refresh and run the test again." });
   }
 
-  const livePassages = search(test.question, projectId, deployment.live.materials);
-  if (!deployment.hasChanges) {
-    const live = await checkAutotestAnswer(test, deployment.live, livePassages);
-    return { live, draft: null };
+  async update(projectId: number, id: string, body: AutotestDto) {
+    const test = await this.autotestsForProject(projectId).where({ id }).update(cleanFields(body));
+    if (!test) throw status(404, { error: "Test not found." });
+    return test;
   }
 
-  let stagedPassages = livePassages;
-  if (deployment.changes.length > 0) {
-    stagedPassages = search(test.question, projectId, deployment.staged.materials);
+  async delete(projectId: number, id: string) {
+    const deleted = await this.db.orm.public.Autotest.where({ id, projectId }).deleteAndCount();
+    if (!deleted) throw status(404, { error: "Test not found." });
   }
 
-  const [live, draft] = await Promise.all([
-    checkAutotestAnswer(test, deployment.live, livePassages),
-    checkAutotestAnswer(test, deployment.staged, stagedPassages),
-  ]);
-  return { live, draft };
-}
+  async run(projectId: number, id: string, { revision }: DeploymentRevisionDto) {
+    const stored = await this.autotestsForProject(projectId).where({ id }).first();
+    if (!stored) throw status(404, { error: "Test not found." });
+    const test = { ...stored, expectedWords: splitExpectedWords(stored.expectedWords) };
+    if (test.expectedWords.length === 0) throw status(422, { error: "Add the words or phrases this answer should contain." });
+    const deployment = await this.deployment.readDeployment(projectId);
+    if (deployment.revision !== revision) {
+      throw status(409, { error: "The project changed. Refresh and run the test again." });
+    }
 
-async function checkAutotestAnswer(
-  test: Autotest,
-  config: BotConfig,
-  passages: Promise<SearchHit[]>,
-) {
-  const reply = await answer(test.question, [], config.systemPrompt, await passages);
-  const pathBySourceId = new Map<number, string>();
-  for (const material of config.materials) {
-    pathBySourceId.set(material.sourceId, material.title);
+    const livePassages = this.search.findPassages(test.question, projectId, deployment.live.materials);
+    if (!deployment.hasChanges) {
+      const live = await this.checkAnswer(test, deployment.live, livePassages);
+      return { live, draft: null };
+    }
+
+    let stagedPassages = livePassages;
+    if (deployment.changes.length > 0) {
+      stagedPassages = this.search.findPassages(test.question, projectId, deployment.staged.materials);
+    }
+
+    const [live, draft] = await Promise.all([
+      this.checkAnswer(test, deployment.live, livePassages),
+      this.checkAnswer(test, deployment.staged, stagedPassages),
+    ]);
+    return { live, draft };
   }
 
-  const cited = new Set<string>();
-  for (const match of reply.answer.matchAll(/\[(\d+)\]/g)) {
-    const citation = reply.citations[Number(match[1]) - 1];
-    if (!citation) continue;
+  private async checkAnswer(
+    test: Autotest,
+    config: BotConfig,
+    passages: Promise<SearchHit[]>,
+  ) {
+    const reply = await this.search.answer(test.question, [], config.systemPrompt, await passages);
+    const text = normalize(reply.answer.replace(/\[\d+\]/g, " "));
+    const matchedWords: string[] = [];
+    const missingWords: string[] = [];
 
-    const path = pathBySourceId.get(citation.sourceId);
-    if (path) cited.add(path);
+    for (const word of test.expectedWords) {
+      const literal = normalize(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = new RegExp(`(?<!${wordCharacter})${literal}(?!${wordCharacter})`, "u");
+      (pattern.test(text) ? matchedWords : missingWords).push(word);
+    }
+
+    return { answer: reply.answer, passed: missingWords.length === 0, matchedWords, missingWords };
   }
-
-  const availableFiles = [...pathBySourceId.values()];
-  const result = checkFiles(test.requiredFiles, availableFiles, cited);
-  return { answer: reply.answer, citedFiles: [...cited], ...result };
-}
-
-function checkFiles(requiredFiles: string[], availableFiles: string[], cited: Set<string>) {
-  const missingFiles: string[] = [];
-  const ambiguousFiles: string[] = [];
-  for (const path of requiredFiles) {
-    if (availableFiles.includes(path)) {
-      if (!cited.has(path)) missingFiles.push(path);
-      continue;
-    }
-
-    const name = posix.basename(path);
-    const matches = availableFiles.filter(candidate => posix.basename(candidate) === name);
-    if (matches.length > 1) {
-      ambiguousFiles.push(path);
-      continue;
-    }
-
-    const [matchedPath] = matches;
-    if (!matchedPath) {
-      missingFiles.push(path);
-      continue;
-    }
-
-    const matchedPathAlreadyRequired = requiredFiles.includes(matchedPath);
-    if (matchedPathAlreadyRequired) {
-      missingFiles.push(path);
-      continue;
-    }
-
-    const anotherRequirementHasSameName = requiredFiles.some(other => other !== path && posix.basename(other) === name);
-    if (anotherRequirementHasSameName) {
-      ambiguousFiles.push(path);
-      continue;
-    }
-
-    if (!cited.has(matchedPath)) {
-      missingFiles.push(path);
-    }
-  }
-  const passed = missingFiles.length === 0 && ambiguousFiles.length === 0;
-  return { passed, missingFiles, ambiguousFiles };
 }

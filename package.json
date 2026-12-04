@@ -1,9 +1,10 @@
 {
   "name": "allied-chatting",
   "private": true,
-  "packageManager": "pnpm@12.6.0",
+  "packageManager": "bun@1.4.5",
+  "workspaces": ["backend", "website"],
   "scripts": {
-    "postinstall": "pnpm --filter @allied-chatting/backend exec prisma contract emit",
-    "dev": "pnpm --filter @allied-chatting/backend db:init && pnpm -r --parallel dev"
+    "postinstall": "bun run --cwd backend db:emit",
+    "dev": "bun run --cwd backend db:init && bun run --workspaces --parallel dev"
   }
 }

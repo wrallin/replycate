@@ -25,6 +25,7 @@ model APIKey {
   apikey_hash String @unique
   userId      Int
   user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ttl         Int
 }
 
 model Project {
@@ -38,6 +39,7 @@ model Project {
   draftSystemPrompt String?
   deployedMaterials Json       @default(sql`'[]'::json`)
   autotests         Autotest[]
+  widget            Widget?
 
   @@index([ownerId])
 }
@@ -48,18 +50,9 @@ model Autotest {
   project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   question      String
   position      Int
-  requiredFiles AutotestFile[]
+  expectedWords String[]       @default([])
 
   @@unique([projectId, position])
-}
-
-model AutotestFile {
-  autotestId String
-  autotest   Autotest @relation(fields: [autotestId], references: [id], onDelete: Cascade)
-  position   Int
-  path       String
-
-  @@id([autotestId, position])
 }
 
 model Chat {
@@ -70,10 +63,34 @@ model Chat {
   revision  Int         @default(0)
   createdAt DateTime    @default(now())
   messages  Message[]
+  widgetSession WidgetSession?
   ctx       ChatContext @default(TEST)
 
   @@index([projectId])
   @@index([projectId, ctx])
+}
+
+model Widget {
+  id              String          @id
+  projectId       Int             @unique
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  enabled         Boolean         @default(true)
+  windowStartedAt DateTime?
+  sessionCount    Int             @default(0)
+  messageCount    Int             @default(0)
+  sessions        WidgetSession[]
+}
+
+model WidgetSession {
+  tokenHash    String   @id
+  widgetId     String
+  widget       Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+  chatId       Int      @unique
+  chat         Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  messageCount Int      @default(0)
+
+  @@index([widgetId, expiresAt])
 }
 
 model Message {

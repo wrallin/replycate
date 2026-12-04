@@ -1,9 +1,13 @@
 import { Elysia, status } from "elysia";
+import { container } from "../../infra/container.ts";
 import { requireAuth } from "../auth/auth.middleware.ts";
 import { SearchQueryDto } from "../search/search.dto.ts";
-import { deployProject, reviewDeployment } from "./deployment.ts";
+import { DeploymentService } from "./deployment.service.ts";
 import { DeploymentRevisionDto, ProjectNameDto, ProjectParamsDto, ProjectSystemPromptDto } from "./project.dto.ts";
-import { projectService } from "./project.service.ts";
+import { ProjectService } from "./project.service.ts";
+
+const projectService = container.get(ProjectService);
+const deploymentService = container.get(DeploymentService);
 
 export const projectController = new Elysia({ name: "projects.controller" })
   .use(requireAuth)
@@ -21,11 +25,11 @@ export const projectController = new Elysia({ name: "projects.controller" })
     await projectService.setSystemPrompt(userId, params.projectId, body.systemPrompt);
     return status(204);
   }, { params: ProjectParamsDto, body: ProjectSystemPromptDto })
-  .get("/projects/:projectId/deployment", ({ userId, params }) => reviewDeployment(params.projectId, userId), {
+  .get("/projects/:projectId/deployment", async ({ userId, params }) => deploymentService.review(params.projectId, userId), {
     params: ProjectParamsDto,
   })
   .post("/projects/:projectId/publish", async ({ userId, params, body }) => {
-    await deployProject(params.projectId, userId, body.revision);
+    await deploymentService.publish(params.projectId, userId, body.revision);
     return status(204);
   }, { params: ProjectParamsDto, body: DeploymentRevisionDto })
   .delete("/projects/:projectId", async ({ userId, params }) => {

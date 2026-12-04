@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { status } from "elysia";
 import jwt, { type JwtPayload } from "jsonwebtoken";
-import { db, type Database } from "../../infra/db.ts";
+import type { Database } from "../../infra/db.ts";
 import type { LoginDto, RegisterDto } from "./auth.dto.ts";
 
 const scryptOptions = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 ** 2 };
@@ -17,15 +17,18 @@ function deriveKey(password: string, salt: Buffer) {
   });
 }
 
-class AuthService {
+export class AuthService {
   private readonly db: Database;
 
-  constructor(db: Database) {
+  private readonly jwtSecret: string | undefined;
+
+  constructor(db: Database, jwtSecret: string | undefined) {
     this.db = db;
+    this.jwtSecret = jwtSecret;
   }
 
-  private get jwtSecret() {
-    const secret = process.env.JWT_SECRET;
+  private requireJwtSecret() {
+    const secret = this.jwtSecret;
     if (!secret || Buffer.byteLength(secret) < 32) {
       throw new Error("JWT_SECRET must be at least 32 bytes.");
     }
@@ -60,7 +63,7 @@ class AuthService {
     const unauthorized = status(401, { error: "Sign in again to continue." });
     if (!token) throw unauthorized;
 
-    const secret = this.jwtSecret;
+    const secret = this.requireJwtSecret();
     let payload: JwtPayload | string;
     try {
       payload = jwt.verify(token, secret, { algorithms: ["HS256"] });
@@ -95,12 +98,12 @@ class AuthService {
 
     return {
       user: { id: user.id, login: user.login },
-      token: this.getToken(user.id, this.jwtSecret),
+      token: this.getToken(user.id, this.requireJwtSecret()),
     };
   }
 
   async register({ login, password }: RegisterDto) {
-    const secret = this.jwtSecret;
+    const secret = this.requireJwtSecret();
     const passwordHash = await this.hashPassword(password);
     let user;
 
@@ -119,5 +122,3 @@ class AuthService {
     return { user, token: this.getToken(user.id, secret) };
   }
 }
-
-export const authService = new AuthService(db);
