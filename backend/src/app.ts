@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 import { AIError } from "./infra/ai.ts";
+import { apiController } from "./modules/api/api.controller.ts";
 import { authController } from "./modules/auth/auth.controller.ts";
 import { chatController } from "./modules/chats/chat.controller.ts";
 import { projectController } from "./modules/projects/project.controller.ts";
@@ -19,6 +20,7 @@ export const app = new Elysia({ prefix: "/api", systemRouter: false })
   .use(projectController)
   .use(autotestsController)
   .use(chatController)
-  .use(sourceController);
+  .use(sourceController)
+  .use(apiController);
 
 export type App = typeof app;

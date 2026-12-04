@@ -1,0 +1,29 @@
+.connect { min-width: 0; gap: 24px; }
+.section { display: grid; min-width: 0; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.expiry { display: grid; gap: 4px; }
+.secret, .example {
+  padding: 12px;
+  border: 1px solid var(--seam);
+  border-radius: var(--control-radius);
+  background: var(--well);
+}
+.secret { display: grid; gap: 8px; }
+.secretValue { width: 100%; font-family: monospace; }
+.keys { margin: 0; padding: 0; list-style: none; }
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--seam);
+}
+.notice:empty { margin-top: -8px; }
+.example { margin: 0; max-width: 100%; overflow-x: auto; }
+.routes { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+.widgetHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.customize summary { width: fit-content; color: var(--muted); cursor: pointer; }
+.customize summary:hover { color: var(--text); }
+.customize p, .customize pre { margin-block: 8px; }

@@ -1,4 +1,5 @@
 import { Container, InjectionToken } from "@needle-di/core";
+import { ApiService } from "../modules/api/api.service.ts";
 import { AuthService } from "../modules/auth/auth.service.ts";
 import { ChatService } from "../modules/chats/chat.service.ts";
 import { AutotestService } from "../modules/projects/autotests/autotests.service.ts";
@@ -16,6 +17,7 @@ export const container = new Container().bindAll(
   { provide: DATABASE, useValue: db },
   { provide: SQL, useValue: pool },
   { provide: AiService, useFactory: () => new AiService(process.env.FIREWORKS_API_KEY, fetch) },
+  { provide: ApiService, useFactory: deps => new ApiService(deps.get(DATABASE)) },
   { provide: AuthService, useFactory: deps => new AuthService(deps.get(DATABASE), process.env.JWT_SECRET) },
   { provide: DeploymentService, useFactory: deps => new DeploymentService(deps.get(SQL)) },
   { provide: SearchService, useFactory: deps => new SearchService(deps.get(SQL), deps.get(AiService)) },
