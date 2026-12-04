@@ -15,7 +15,3 @@ export const db = postgres({
 });
 
 export type Database = typeof db;
-
-export function checkDatabase() {
-  return db.orm.public.Project.select("id").first();
-}

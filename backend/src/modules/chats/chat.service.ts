@@ -1,9 +1,11 @@
-import { Conflict, NotFound } from "../../errors.ts";
-import type { Database } from "../../infra/db.ts";
-import type { answer, Turn } from "../search/answer.ts";
+import { status } from "elysia";
+import { db, pool, type Database } from "../../infra/db.ts";
+import { readDeployment, readLiveConfig } from "../projects/deployment.ts";
+import { answer, type Turn } from "../search/answer.ts";
+import { search } from "../search/search.ts";
 import type { ChatTitleDto, SendMessageDto } from "./chat.dto.ts";
 
-export class ChatService {
+class ChatService {
   private readonly db: Database;
   private readonly answer: typeof answer;
 
@@ -12,81 +14,98 @@ export class ChatService {
     this.answer = answerQuestion;
   }
 
-  list() {
-    return this.db.orm.public.Chat.where((chat) => chat.projectId.isNull()).orderBy((chat) => chat.id.desc()).all();
+  listTestForProject(projectId: number) {
+    return this.db.orm.public.Chat.where({ projectId, ctx: "TEST" }).orderBy(chat => chat.id.desc()).all();
   }
 
-  create({ title }: ChatTitleDto) {
-    return this.db.orm.public.Chat.create({ title: title.trim() });
+  async listProdForProject(projectId: number, noSources = false) {
+    if (!noSources) {
+      return this.db.orm.public.Chat.where({ projectId, ctx: "PRODUCTION" }).orderBy(chat => chat.id.desc()).all();
+    }
+
+    const result = await pool.query<Awaited<ReturnType<ChatService["get"]>>>(`
+      SELECT chat.id, chat."projectId", chat.title, chat.revision, chat."createdAt", chat.ctx
+      FROM "Chat" AS chat
+      WHERE chat."projectId" = $1 AND chat.ctx = 'PRODUCTION'
+        AND EXISTS (
+          SELECT 1 FROM "Message" AS message
+          WHERE message."chatId" = chat.id
+            AND message.role = 'ASSISTANT' AND message.citations::jsonb = '[]'::jsonb
+        )
+      ORDER BY chat.id DESC
+    `, [projectId]);
+    return result.rows;
   }
 
-  async listForProject(projectId: number) {
-    const project = await this.db.orm.public.Project.where({ id: projectId })
-      .include("chats", (chats) => chats.orderBy((chat) => chat.id.desc())).first();
-    if (!project) throw new NotFound("Проект не найден.");
-    return project.chats;
+  createForProject(projectId: number, { title }: ChatTitleDto, ctx: "TEST" | "PRODUCTION" = "TEST") {
+    return this.db.orm.public.Chat.create({ projectId, title: title.trim(), ctx });
   }
 
-  createForProject(projectId: number, { title }: ChatTitleDto) {
-    return this.db.transaction(async (tx) => {
-      const project = await tx.orm.public.Project.where({ id: projectId }).forKeyShare().first();
-      if (!project) throw new NotFound("Проект не найден.");
-      return tx.orm.public.Chat.create({ projectId, title: title.trim() });
-    });
-  }
-
-  async get(id: number) {
-    const chat = await this.db.orm.public.Chat.first({ id });
-    if (!chat) throw new NotFound("Чат не найден.");
+  async get(projectId: number, id: number) {
+    const chat = await this.db.orm.public.Chat.first({ projectId, id });
+    if (!chat) throw status(404, { error: "Chat not found." });
     return chat;
   }
 
-  async rename(id: number, { title }: ChatTitleDto) {
-    const chat = await this.db.orm.public.Chat.where({ id }).update({ title: title.trim() });
-    if (!chat) throw new NotFound("Чат не найден.");
+  async rename(projectId: number, id: number, { title }: ChatTitleDto) {
+    const chat = await this.db.orm.public.Chat.where({ projectId, id }).update({ title: title.trim() });
+    if (!chat) throw status(404, { error: "Chat not found." });
     return chat;
   }
 
-  async delete(id: number) {
-    const deleted = await this.db.orm.public.Chat.where({ id }).delete();
-    if (!deleted) throw new NotFound("Чат не найден.");
+  async delete(projectId: number, id: number) {
+    const deleted = await this.db.orm.public.Chat.where({ projectId, id }).deleteAndCount();
+    if (!deleted) throw status(404, { error: "Chat not found." });
   }
 
-  private async chatWithHistory(id: number) {
-    const chat = await this.db.orm.public.Chat.where({ id })
+  private async chatWithHistory(projectId: number, id: number) {
+    const chat = await this.db.orm.public.Chat.where({ projectId, id })
       .include("messages", (messages) => messages.orderBy((message) => message.id.asc())).first();
-    if (!chat) throw new NotFound("Чат не найден.");
+    if (!chat) throw status(404, { error: "Chat not found." });
     return chat;
   }
 
-  async listMessages(chatId: number) {
-    const chat = await this.chatWithHistory(chatId);
+  async listMessages(projectId: number, chatId: number) {
+    const chat = await this.chatWithHistory(projectId, chatId);
     return chat.messages;
   }
 
-  async sendMessage(chatId: number, body: SendMessageDto) {
+  async sendMessage(projectId: number, chatId: number, body: SendMessageDto) {
     const content = body.content.trim();
-    const chat = await this.chatWithHistory(chatId);
+    const chat = await this.chatWithHistory(projectId, chatId);
     const history: Turn[] = chat.messages.map((message) => ({
       role: message.role === "USER" ? "user" : "assistant",
       content: message.content,
     }));
-    const result = await this.answer(content, history, chat.projectId);
+    let config;
+    if (chat.ctx === "PRODUCTION") {
+      config = await readLiveConfig(projectId);
+    } else {
+      const deployment = await readDeployment(projectId);
+      config = deployment.staged;
+    }
 
-    return this.db.transaction(async (tx) => {
-      const lockedChat = await tx.orm.public.Chat.where({ id: chatId }).forUpdate().first();
-      if (!lockedChat) throw new NotFound("Чат не найден.");
-      // Another request may have appended a reply while the model was generating.
-      const latest = await tx.orm.public.Message.where({ chatId })
-        .select("id").orderBy((message) => message.id.desc()).first();
-      if (latest?.id !== chat.messages.at(-1)?.id) {
-        throw new Conflict("В чате появились новые сообщения. Обновите историю и отправьте сообщение снова.");
-      }
-      const user = await tx.orm.public.Message.create({ chatId, role: "USER", content });
-      const assistant = await tx.orm.public.Message.create({
-        chatId, role: "ASSISTANT", content: result.answer, citations: result.citations,
+    const passages = await search(content, projectId, config.materials);
+    const reply = await this.answer(content, history, config.systemPrompt, passages);
+
+    const updatedChat = await this.db.orm.public.Chat
+      .where({ projectId, id: chatId, revision: chat.revision })
+      .include("messages", messages => messages.orderBy(message => message.id.desc()).limit(2))
+      .update({
+        revision: chat.revision + 1,
+        messages: messages => messages.create([
+          { role: "USER", content },
+          { role: "ASSISTANT", content: reply.answer, citations: reply.citations },
+        ]),
       });
-      return { user, assistant };
-    });
+
+    if (!updatedChat) {
+      await this.get(projectId, chatId);
+      throw status(409, { error: "This chat has new messages. Refresh the conversation and send your question again." });
+    }
+    const [assistant, user] = updatedChat.messages;
+    return { user, assistant };
   }
 }
+
+export const chatService = new ChatService(db, answer);

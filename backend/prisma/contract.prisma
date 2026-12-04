@@ -8,22 +8,72 @@ enum MessageRole {
   ASSISTANT
 }
 
+enum ChatContext {
+  TEST
+  PRODUCTION
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  login        String    @unique
+  passwordHash String
+  projects     Project[]
+}
+
+model APIKey {
+  id          Int    @id @default(autoincrement())
+  apikey_hash String @unique
+  userId      Int
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model Project {
-  id      Int      @id @default(autoincrement())
-  name    String
-  chats   Chat[]
-  sources Source[]
+  id                Int        @id @default(autoincrement())
+  name              String
+  ownerId           Int?
+  owner             User?      @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  chats             Chat[]
+  sources           Source[]
+  systemPrompt      String     @default("")
+  draftSystemPrompt String?
+  deployedMaterials Json       @default(sql`'[]'::json`)
+  autotests         Autotest[]
+
+  @@index([ownerId])
+}
+
+model Autotest {
+  id            String         @id
+  projectId     Int
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  question      String
+  position      Int
+  requiredFiles AutotestFile[]
+
+  @@unique([projectId, position])
+}
+
+model AutotestFile {
+  autotestId String
+  autotest   Autotest @relation(fields: [autotestId], references: [id], onDelete: Cascade)
+  position   Int
+  path       String
+
+  @@id([autotestId, position])
 }
 
 model Chat {
-  id        Int       @id @default(autoincrement())
+  id        Int         @id @default(autoincrement())
   projectId Int?
-  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project?    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   title     String
-  createdAt DateTime  @default(now())
+  revision  Int         @default(0)
+  createdAt DateTime    @default(now())
   messages  Message[]
+  ctx       ChatContext @default(TEST)
 
   @@index([projectId])
+  @@index([projectId, ctx])
 }
 
 model Message {
@@ -47,17 +97,18 @@ model Source {
   versions   SourceVersion[]
 
   @@index([projectId, archivedAt])
+  @@index(expression: sql`"projectId", md5(title)`, unique: true, where: sql`"archivedAt" IS NULL`, name: "active_source_title")
 }
 
 model SourceVersion {
-  id        Int             @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   sourceId  Int
-  source    Source          @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  source    Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   number    Int
   text      String
   hash      String
-  createdAt DateTime        @default(now())
-  sections  SourceSection[]
+  createdAt DateTime @default(now())
+  sections  Data[]
 
   @@unique([sourceId, number])
 }
@@ -70,17 +121,10 @@ model Data {
   page_vector    Embedding?
   title_vector   Embedding?
   context_vector Embedding?
-  sourceSection  SourceSection?
-
-  @@map("data")
-}
-
-model SourceSection {
-  id        Int           @id
-  section   Data          @relation(fields: [id], references: [id], onDelete: Cascade)
-  versionId Int
-  version   SourceVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  position  Int
+  versionId      Int?
+  version        SourceVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  position       Int?
 
   @@unique([versionId, position])
+  @@map("data")
 }

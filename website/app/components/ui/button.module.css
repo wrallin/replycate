@@ -1,0 +1,103 @@
+.button:where(:not([data-variant="plain"])) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 37px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  font-size: 13px;
+  font-weight: 560;
+}
+
+.button:where([data-variant="primary"]) {
+  background: var(--accent-fill);
+  border-color: color-mix(in srgb, var(--accent) 76%, black);
+  box-shadow: var(--accent-shadow);
+  color: var(--accent-ink);
+}
+
+.button:where([data-variant="primary"]:hover:not(:disabled)) {
+  background: linear-gradient(color-mix(in srgb, var(--accent) 98%, white), var(--accent));
+}
+
+.button:where([data-variant="secondary"]) {
+  padding-inline: 15px;
+  border-color: var(--seam);
+  border-radius: 999px;
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  color: #dedede;
+}
+
+.button:where([data-reflected-light="left"]) {
+  --reflected-light-origin: -8% 75%;
+  --reflected-light-angle: 245deg;
+}
+
+.button:where([data-reflected-light="right"]) {
+  --reflected-light-origin: 108% 75%;
+  --reflected-light-angle: 115deg;
+}
+
+.button:where([data-reflected-light="top"]) {
+  --reflected-light-origin: 75% -8%;
+  --reflected-light-angle: 25deg;
+}
+
+.button:where([data-reflected-light="bottom"]) {
+  --reflected-light-origin: 25% 108%;
+  --reflected-light-angle: 205deg;
+}
+
+.button:where([data-variant="secondary"][data-reflected-light]) {
+  border-color: transparent;
+  background:
+    radial-gradient(ellipse at var(--reflected-light-origin), color-mix(in srgb, var(--accent) 13%, transparent), transparent 58%) padding-box,
+    var(--raised-fill) padding-box,
+    linear-gradient(var(--reflected-light-angle), var(--seam) 45%, color-mix(in srgb, var(--accent) 24%, var(--line)) 84%, color-mix(in srgb, var(--accent) 46%, #777)) border-box;
+}
+
+.button:where([data-variant="secondary"]:hover:not(:disabled)) {
+  color: white;
+  filter: brightness(1.09);
+}
+
+.button:where([data-variant="danger"]) {
+  background: linear-gradient(#924f43, #7d3e34);
+  border-color: #60342b;
+  box-shadow: var(--raised-shadow);
+  color: white;
+}
+
+.button:where([data-variant="danger"]:hover:not(:disabled)) { filter: brightness(1.09); }
+.button:where([data-variant="ghost"]) { color: var(--muted); }
+
+.button:where([data-variant="ghost"]:hover:not(:disabled), [data-variant="ghost"][aria-expanded="true"]) {
+  border-color: var(--seam);
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  color: var(--text);
+}
+
+.button:where([data-size="compact"]) { min-height: 32px; padding: 4px 11px; }
+.button:where([data-size="icon"]) { width: 37px; padding: 0; }
+.button:where([data-size="icon"][data-variant="ghost"]) { border-radius: 50%; }
+
+.button:where(:not([data-variant="plain"]):active:not(:disabled)) {
+  box-shadow: var(--well-shadow);
+}
+
+.button:where(:not([data-variant="plain"]):disabled) {
+  border-color: var(--seam);
+  background: var(--canvas);
+  box-shadow: none;
+  color: #929292;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:where(:not([data-variant="plain"])) { transition: color 140ms, filter 140ms, translate 100ms; }
+  .button:where(:not([data-variant="plain"]):active:not(:disabled)) { translate: 0 1px; }
+}

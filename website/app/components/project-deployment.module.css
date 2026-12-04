@@ -1,0 +1,38 @@
+.count {
+  padding-inline: 5px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 18%);
+  font-variant-numeric: tabular-nums;
+}
+.dialog { width: min(520px, calc(100% - 24px)); }
+.materials {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.materials th, .materials td { padding: 8px; border-bottom: 1px solid var(--line); }
+.materials th:first-child { width: 100%; padding-left: 0; overflow-wrap: anywhere; }
+.materials th:last-child, .materials td:last-child { padding-right: 0; }
+.materials thead th, .materials small, .instructions dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.materials tbody th { font-weight: 500; }
+.materials small { display: block; text-transform: capitalize; }
+.materials td { font-variant-numeric: tabular-nums; }
+.instructions { margin-bottom: 14px; padding-block: 9px; border-block: 1px solid var(--line); }
+.instructions summary { cursor: pointer; font-weight: 500; }
+.instructions dl { margin: 8px 0 0; }
+.instructions dd { margin: 2px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice { margin-top: 10px; color: var(--danger); }
+.deployed { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.deployed summary { cursor: pointer; }
+.deployed h3 { margin: 12px 0 3px; color: var(--muted); font-size: 12px; }
+.deployed p, .deployed li { font-size: 13px; overflow-wrap: anywhere; }
+.deployed p { white-space: pre-wrap; }
+.deployed ul { padding: 0; list-style: none; }
+.deployed li { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; }
+.version { flex: none; text-decoration: underline; text-underline-offset: 3px; font-variant-numeric: tabular-nums; }

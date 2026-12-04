@@ -1,0 +1,23 @@
+.field {
+  width: 100%;
+  min-height: 41px;
+  padding: 9px 11px;
+  border: 1px solid var(--seam);
+  border-radius: var(--control-radius);
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  color: var(--text);
+}
+
+.field:where(textarea) { resize: vertical; }
+
+.field:where(select) {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+}
+
+.field:where(:disabled) { color: var(--muted); }

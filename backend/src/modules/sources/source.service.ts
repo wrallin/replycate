@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
-import { Conflict, NotFound } from "../../errors.ts";
-import type { Database } from "../../infra/db.ts";
-import type { ParsedDocument } from "../data/document.ts";
-import type { embedSections } from "../data/sections.ts";
+import type { CreateInput } from "@prisma/orm-postgres/orm-client";
+import { status } from "elysia";
+import type { Contract } from "../../../prisma/contract.d.ts";
+import { db, type Database } from "../../infra/db.ts";
+import type { ParsedDocument } from "./document.ts";
+import { embedSections } from "./sections.ts";
 
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type VersionContent = { number: number; hash: string; text: string };
 
-export class SourceService {
+class SourceService {
   private readonly db: Database;
   private readonly embed: typeof embedSections;
 
@@ -15,93 +17,195 @@ export class SourceService {
     this.embed = embed;
   }
 
-  private async requireProject(projectId: number, tx?: Transaction) {
-    const query = (tx ?? this.db).orm.public.Project.where({ id: projectId }).select("id");
-    const project = await (tx ? query.forUpdate() : query).first();
-    if (!project) throw new NotFound("Проект не найден.");
-  }
-
   async list(projectId: number) {
-    await this.requireProject(projectId);
-    return this.db.orm.public.Source.where({ projectId, archivedAt: null })
-      .orderBy((row) => row.id.asc())
-      .include("versions", (versions) => versions.select("id", "number", "createdAt")
-        .orderBy((v) => v.number.desc()).limit(1))
+    return this.db.orm.public.Source
+      .where({ projectId, archivedAt: null })
+      .orderBy(source => source.id.asc())
+      .include("versions", versions => versions
+        .select("id", "number", "createdAt")
+        .orderBy(version => version.number.desc())
+        .limit(1))
       .all();
   }
 
   async get(projectId: number, sourceId: number, number?: number) {
-    // Archived documents still resolve historical citations.
-    const source = await this.db.orm.public.Source.first({ id: sourceId, projectId, ...(number ? {} : { archivedAt: null }) });
-    if (!source) throw new NotFound("Источник не найден.");
-    const version = await this.db.orm.public.SourceVersion.where({ sourceId, ...(number ? { number } : {}) })
-      .orderBy((v) => v.number.desc()).select("id", "number", "text", "createdAt")
-      .include("sections", (sections) => sections.orderBy((s) => s.position.asc()).select("id", "position")
-        .include("section", (row) => row.select("page", "title", "context"))).first();
-    if (!version) throw new NotFound("Версия не найдена.");
-    return { ...source, version };
+    let sources = this.db.orm.public.Source.where({ id: sourceId, projectId });
+    if (number === undefined) sources = sources.where({ archivedAt: null });
+
+    const source = await sources
+      .include("versions", versions => {
+        if (number !== undefined) versions = versions.where({ number });
+        return versions
+          .select("id", "number", "text", "createdAt")
+          .orderBy(version => version.number.desc())
+          .limit(1)
+          .include("sections", sections => sections
+            .select("id", "position", "page", "title", "context")
+            .orderBy(section => section.position.asc()));
+      })
+      .first();
+
+    if (!source) throw status(404, { error: "Source not found." });
+    const { versions, ...fields } = source;
+    const version = versions[0];
+    if (!version) throw status(404, { error: "Source version not found." });
+
+    const sections = version.sections.map(({ id, position, ...section }) => ({ id, position, section }));
+    return { ...fields, version: { ...version, sections } };
   }
 
   async listVersions(projectId: number, sourceId: number) {
-    const source = await this.db.orm.public.Source.where({ id: sourceId, projectId })
-      .select("id").include("versions", (versions) =>
-        versions.select("id", "number", "createdAt").orderBy((v) => v.number.desc())).first();
-    if (!source) throw new NotFound("Источник не найден.");
+    const source = await this.db.orm.public.Source
+      .where({ id: sourceId, projectId })
+      .select("id")
+      .include("versions", versions => versions
+        .select("id", "number", "createdAt")
+        .orderBy(version => version.number.desc()))
+      .first();
+
+    if (!source) {
+      throw status(404, { error: "Source not found." });
+    }
+
     return source.versions;
   }
 
-  async publish(projectId: number, doc: ParsedDocument, sourceId?: number) {
-    const hash = createHash("sha256").update(doc.text).digest("hex");
+  private findActiveSource(projectId: number, title: string, sourceId?: number) {
+    const identity = sourceId === undefined ? { title } : { id: sourceId };
 
-    async function current(client: Transaction | Database) {
-      const source = await client.orm.public.Source
-        .where({ projectId, archivedAt: null, ...(sourceId ? { id: sourceId } : { title: doc.title }) })
-        .select("id", "title")
-        .include("versions", (versions) => versions.select("id", "number", "hash").orderBy((v) => v.number.desc()).limit(1))
-        .first();
-      if (!source && sourceId) throw new NotFound("Источник не найден.");
-      const version = source?.versions[0];
-      const unchanged = source && version && version.hash === hash && source.title === doc.title
-        ? { id: source.id, version: version.number, versionId: version.id, unchanged: true }
-        : undefined;
-      if (!sourceId && !doc.importedByPath && source && !unchanged) {
-        throw new Conflict("Источник с таким названием уже существует. Используйте PUT для замены.");
-      }
-      return { source, version, unchanged };
-    }
-
-    await this.requireProject(projectId);
-    const initial = await current(this.db);
-    if (initial.unchanged) return initial.unchanged;
-    const rows = await this.embed(doc.page, doc.sections);
-    return this.db.transaction(async (tx) => {
-      // Serialize version numbering, title changes and archives within the project.
-      await this.requireProject(projectId, tx);
-      const { source, version, unchanged } = await current(tx);
-      if (unchanged) return unchanged;
-      if (source && source.title !== doc.title) {
-        const occupied = await tx.orm.public.Source.first({ projectId, archivedAt: null, title: doc.title });
-        if (occupied) throw new Conflict("Источник с таким названием уже существует.");
-        await tx.orm.public.Source.where({ id: source.id }).update({ title: doc.title });
-      }
-      const document = source ?? await tx.orm.public.Source.create({ projectId, title: doc.title });
-      const next = await tx.orm.public.SourceVersion.create({
-        sourceId: document.id, number: (version?.number ?? 0) + 1, text: doc.text, hash,
-      });
-      for (const [position, row] of rows.entries()) {
-        const section = await tx.orm.public.Data.create(row);
-        await tx.orm.public.SourceSection.create({ id: section.id, versionId: next.id, position });
-      }
-      return { id: document.id, versionId: next.id, version: next.number, unchanged: false };
-    });
+    return this.db.orm.public.Source
+      .where({ projectId, archivedAt: null })
+      .where(identity)
+      .select("id", "title")
+      .include("versions", versions => versions
+        .select("id", "number", "hash")
+        .orderBy(version => version.number.desc())
+        .limit(1))
+      .first();
   }
 
-  async archive(projectId: number, sourceId: number) {
-    await this.db.transaction(async (tx) => {
-      await this.requireProject(projectId, tx);
-      const source = await tx.orm.public.Source.first({ id: sourceId, projectId });
-      if (!source) throw new NotFound("Источник не найден.");
-      if (!source.archivedAt) await tx.orm.public.Source.where({ id: sourceId }).update({ archivedAt: new Date() });
+  async saveDocument(projectId: number, document: ParsedDocument, sourceId?: number, keepSourceTitle = false) {
+    const hash = createHash("sha256").update(document.text).digest("hex");
+    const source = await this.findActiveSource(projectId, document.title, sourceId);
+
+    if (sourceId !== undefined && !source) {
+      throw status(404, { error: "Source not found." });
+    }
+
+    const title = keepSourceTitle && source ? source.title : document.title;
+    const latest = source?.versions[0];
+
+    if (source && latest && source.title === title && latest.hash === hash) {
+      return {
+        id: source.id,
+        version: latest.number,
+        versionId: latest.id,
+        unchanged: true,
+      };
+    }
+
+    if (source && sourceId === undefined && !document.importedByPath) {
+      throw status(409, {
+        error: "A source with this name already exists. Open the existing source to upload a new version.",
+      });
+    }
+
+    const version = { number: (latest?.number ?? 0) + 1, hash, text: document.text };
+    const sections = await this.embed(document.page, document.sections);
+    return this.saveVersion(projectId, source?.id, title, version, sections);
+  }
+
+  private async saveVersion(
+    projectId: number,
+    sourceId: number | undefined,
+    title: string,
+    version: VersionContent,
+    sections: Awaited<ReturnType<typeof embedSections>>,
+  ) {
+    const rows = sections.map((section, position) => ({ ...section, position }));
+
+    const newVersion: Omit<CreateInput<Contract, "SourceVersion">, "sourceId"> = {
+      ...version,
+      sections: sections => sections.create(rows),
+    };
+
+    const data: Pick<CreateInput<Contract, "Source">, "title" | "versions"> = {
+      title,
+      versions: versions => versions.create(newVersion),
+    };
+    const sources = this.db.orm.public.Source
+      .select("id")
+      .include("versions", versions => versions
+        .where({ number: version.number })
+        .select("id"));
+
+    try {
+      let saved;
+      if (sourceId === undefined) {
+        saved = await sources.create({ projectId, ...data });
+      } else {
+        saved = await sources.where({ id: sourceId, projectId, archivedAt: null }).update(data);
+        if (!saved) throw status(404, { error: "Source not found." });
+      }
+
+      const savedVersion = saved.versions[0];
+
+      return {
+        id: saved.id,
+        version: version.number,
+        versionId: savedVersion.id,
+        unchanged: false,
+      };
+    } catch (error) {
+      if (!(error instanceof Error) || !("constraint" in error)) {
+        throw error;
+      }
+
+      const constraint = error.constraint;
+      const titleTaken = typeof constraint === "string"
+        && constraint.startsWith("active_source_title_");
+
+      if (!titleTaken && constraint !== "SourceVersion_sourceId_number_key") {
+        throw error;
+      }
+
+      const updated = await this.findActiveSource(projectId, title, sourceId);
+      const latest = updated?.versions[0];
+
+      if (updated && latest && updated.title === title && latest.hash === version.hash) {
+        return {
+          id: updated.id,
+          version: latest.number,
+          versionId: latest.id,
+          unchanged: true,
+        };
+      }
+
+      if (titleTaken) {
+        throw status(409, {
+          error: "A source with this name already exists.",
+        });
+      }
+
+      throw status(409, {
+        error: "This source changed during upload. Refresh the list and try again.",
+      });
+    }
+  }
+
+  async archive(projectId: number, sourceIds: number[]) {
+    const ids = [...new Set(sourceIds)];
+    await this.db.transaction(async tx => {
+      const sources = tx.orm.public.Source.where({ projectId }).where(source => source.id.in(ids));
+      const updated = await sources.where({ archivedAt: null }).updateAndCount({ archivedAt: new Date() });
+      if (updated === ids.length) return;
+
+      const existing = await sources.select("id").all();
+      if (existing.length !== ids.length) {
+        throw status(404, { error: "Source not found." });
+      }
     });
   }
 }
+
+export const sourceService = new SourceService(db, embedSections);

@@ -11,22 +11,28 @@
   },
   "scripts": {
     "dev": "node --watch src/server.ts",
-    "import:md": "node scripts/import-markdown.ts",
-    "embed:missing": "node scripts/backfill-vectors.ts",
     "db:init": "prisma db init",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@elysia/jwt": "^1.4.2",
     "@elysia/node": "1.4.6",
+    "@noble/hashes": "^2.4.0",
     "@prisma/orm-extension-pgvector": "8.0.0-rc.25",
     "@prisma/orm-postgres": "8.0.0-rc.25",
     "dotenv": "16.6.1",
     "elysia": "1.4.32",
-    "pg": "^8.0.0"
+    "jsonwebtoken": "^9.0.3",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.5.438",
+    "pg": "^8.0.0",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24",
     "@types/pg": "^8",
+    "@types/yauzl": "^3.4.0",
     "prisma": "8.0.0-rc.36",
     "typescript": "~5.9.3"
   }

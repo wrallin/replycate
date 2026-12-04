@@ -1,23 +1,36 @@
 import { Elysia, status } from "elysia";
+import { requireAuth } from "../auth/auth.middleware.ts";
 import { SearchQueryDto } from "../search/search.dto.ts";
-import { ProjectNameDto, ProjectParamsDto } from "./project.dto.ts";
-import { projectModule } from "./project.module.ts";
+import { deployProject, reviewDeployment } from "./deployment.ts";
+import { DeploymentRevisionDto, ProjectNameDto, ProjectParamsDto, ProjectSystemPromptDto } from "./project.dto.ts";
+import { projectService } from "./project.service.ts";
 
 export const projectController = new Elysia({ name: "projects.controller" })
-  .use(projectModule)
-  .get("/projects", ({ projectService }) => projectService.list())
-  .post("/projects", async ({ projectService, body }) => status(201, await projectService.create(body)), {
+  .use(requireAuth)
+  .get("/projects", async ({ userId }) => projectService.list(userId))
+  .post("/projects", async ({ userId, body }) => status(201, await projectService.create(userId, body)), {
     body: ProjectNameDto,
   })
-  .get("/projects/:projectId", ({ projectService, params }) => projectService.get(params.projectId), {
+  .get("/projects/:projectId", async ({ userId, params }) => projectService.get(userId, params.projectId), {
     params: ProjectParamsDto,
   })
-  .patch("/projects/:projectId", ({ projectService, params, body }) => projectService.rename(params.projectId, body), {
+  .patch("/projects/:projectId", async ({ userId, params, body }) => projectService.rename(userId, params.projectId, body), {
     params: ProjectParamsDto, body: ProjectNameDto,
   })
-  .delete("/projects/:projectId", async ({ projectService, params }) => {
-    await projectService.delete(params.projectId);
+  .put("/projects/:projectId/system-prompt", async ({ userId, params, body }) => {
+    await projectService.setSystemPrompt(userId, params.projectId, body.systemPrompt);
+    return status(204);
+  }, { params: ProjectParamsDto, body: ProjectSystemPromptDto })
+  .get("/projects/:projectId/deployment", ({ userId, params }) => reviewDeployment(params.projectId, userId), {
+    params: ProjectParamsDto,
+  })
+  .post("/projects/:projectId/publish", async ({ userId, params, body }) => {
+    await deployProject(params.projectId, userId, body.revision);
+    return status(204);
+  }, { params: ProjectParamsDto, body: DeploymentRevisionDto })
+  .delete("/projects/:projectId", async ({ userId, params }) => {
+    await projectService.delete(userId, params.projectId);
     return status(204);
   }, { params: ProjectParamsDto })
-  .get("/projects/:projectId/search", ({ projectService, params, query }) =>
-    projectService.search(params.projectId, query.query, query.limit), { params: ProjectParamsDto, query: SearchQueryDto });
+  .get("/projects/:projectId/search", async ({ userId, params, query }) =>
+    projectService.search(userId, params.projectId, query.query, query.limit), { params: ProjectParamsDto, query: SearchQueryDto });

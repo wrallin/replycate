@@ -1,29 +1,33 @@
 import { Elysia, status } from "elysia";
-import { ProjectParamsDto } from "../projects/project.dto.ts";
-import { ChatParamsDto, ChatTitleDto, SendMessageDto } from "./chat.dto.ts";
-import { chatModule } from "./chat.module.ts";
+import { requireProject } from "../projects/project.middleware.ts";
+import { ChatParamsDto, ChatTitleDto, ProductionChatsQueryDto, SendMessageDto } from "./chat.dto.ts";
+import { chatService } from "./chat.service.ts";
 
 export const chatController = new Elysia({ name: "chats.controller" })
-  .use(chatModule)
-  .get("/chats", ({ chatService }) => chatService.list())
-  .post("/chats", async ({ chatService, body }) => status(201, await chatService.create(body)), {
+  .use(requireProject)
+  .get("/projects/:projectId/chats/test", async ({ params }) => chatService.listTestForProject(params.projectId))
+  .get("/projects/:projectId/chats/prod", async ({ params, query }) =>
+    chatService.listProdForProject(params.projectId, query.noSources === "1"), {
+    query: ProductionChatsQueryDto,
+  })
+  .post("/projects/:projectId/chats/prod", async ({ params, body }) =>
+    status(201, await chatService.createForProject(params.projectId, body, "PRODUCTION")), {
     body: ChatTitleDto,
   })
-  .get("/projects/:projectId/chats", ({ chatService, params }) => chatService.listForProject(params.projectId), {
-    params: ProjectParamsDto,
-  })
-  .post("/projects/:projectId/chats", async ({ chatService, params, body }) =>
-    status(201, await chatService.createForProject(params.projectId, body)), { params: ProjectParamsDto, body: ChatTitleDto })
-  .get("/chats/:chatId", ({ chatService, params }) => chatService.get(params.chatId), { params: ChatParamsDto })
-  .patch("/chats/:chatId", ({ chatService, params, body }) => chatService.rename(params.chatId, body), {
-    params: ChatParamsDto, body: ChatTitleDto,
-  })
-  .delete("/chats/:chatId", async ({ chatService, params }) => {
-    await chatService.delete(params.chatId);
-    return status(204);
-  }, { params: ChatParamsDto })
-  .get("/chats/:chatId/messages", ({ chatService, params }) => chatService.listMessages(params.chatId), {
+  .post("/projects/:projectId/chats", async ({ params, body }) =>
+    status(201, await chatService.createForProject(params.projectId, body)), { body: ChatTitleDto })
+  .get("/projects/:projectId/chats/:chatId", async ({ params }) => chatService.get(params.projectId, params.chatId), {
     params: ChatParamsDto,
   })
-  .post("/chats/:chatId/messages", async ({ chatService, params, body }) =>
-    status(201, await chatService.sendMessage(params.chatId, body)), { params: ChatParamsDto, body: SendMessageDto });
+  .patch("/projects/:projectId/chats/:chatId", async ({ params, body }) => chatService.rename(params.projectId, params.chatId, body), {
+    params: ChatParamsDto, body: ChatTitleDto,
+  })
+  .delete("/projects/:projectId/chats/:chatId", async ({ params }) => {
+    await chatService.delete(params.projectId, params.chatId);
+    return status(204);
+  }, { params: ChatParamsDto })
+  .get("/projects/:projectId/chats/:chatId/messages", async ({ params }) => chatService.listMessages(params.projectId, params.chatId), {
+    params: ChatParamsDto,
+  })
+  .post("/projects/:projectId/chats/:chatId/messages", async ({ params, body }) =>
+    status(201, await chatService.sendMessage(params.projectId, params.chatId, body)), { params: ChatParamsDto, body: SendMessageDto });

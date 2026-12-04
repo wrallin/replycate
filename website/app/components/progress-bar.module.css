@@ -1,0 +1,92 @@
+.root {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid var(--seam);
+  border-radius: var(--control-radius);
+  background: var(--canvas);
+  box-shadow: var(--panel-shadow);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.label { font-weight: 550; overflow-wrap: anywhere; }
+.readout { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.track {
+  --ripple-width: 27px;
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  border: 1px solid var(--seam);
+  border-radius: 999px;
+  background: linear-gradient(to bottom, #151515, var(--well) 48%, #303030);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 60%), 0 1px 0 rgb(255 255 255 / 13%);
+  color: var(--accent);
+}
+
+.meter {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.liquid {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, currentColor 77%, white),
+    currentColor 35%,
+    color-mix(in srgb, currentColor 62%, black) 57%,
+    currentColor 88%,
+    color-mix(in srgb, currentColor 75%, white));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 36%), inset -2px 0 3px rgb(0 0 0 / 26%);
+}
+
+.liquid::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(-1 * var(--ripple-width));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 16' preserveAspectRatio='none'%3E%3Cpath fill='white' fill-opacity='.27' d='M1 16C3 10 11 8 13 0h10c-2 8-10 10-12 16Z'/%3E%3C/svg%3E") repeat-x left center / var(--ripple-width) 100%;
+}
+
+.liquid::after {
+  content: "";
+  position: absolute;
+  inset: 1px 3px auto;
+  height: 43%;
+  border-radius: 999px;
+  background: linear-gradient(rgb(255 255 255 / 80%), rgb(255 255 255 / 8%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .liquid { transition: width 240ms ease-out; }
+  .liquid[data-flowing="true"]::before { animation: ripple 1.8s linear infinite; }
+}
+
+@keyframes ripple {
+  to { transform: translateX(var(--ripple-width)); }
+}
+
+@media (forced-colors: active) {
+  .track { border: 0; background: none; box-shadow: none; }
+  .meter { opacity: 1; }
+  .liquid { display: none; }
+}
