@@ -4,6 +4,7 @@ import { requireAuth } from "../auth/auth.middleware.ts";
 import { ApiKeyParamsDto, CreateApiKeyDto, UpdateApiKeyDto } from "./api.dto.ts";
 import { ApiService } from "./api.service.ts";
 import { publicChatController } from "./chats/chat.controller.ts";
+import { widgetController } from "./widget/widget.controller.ts";
 
 const apiService = container.get(ApiService);
 
@@ -23,4 +24,5 @@ const apiKeyController = new Elysia({ name: "api.keys.controller", prefix: "/api
 
 export const apiController = new Elysia({ name: "api.controller" })
   .use(apiKeyController)
-  .use(publicChatController);
+  .use(publicChatController)
+  .use(widgetController);

@@ -1,0 +1,149 @@
+:root {
+  --allied-chat-accent: #233b54;
+  --allied-chat-accent-text: #fff;
+  --allied-chat-surface: #fff;
+  --allied-chat-text: #202a35;
+  --allied-chat-muted: #526170;
+  --allied-chat-border: #dce2e9;
+  --allied-chat-assistant: #f0f3f6;
+  --allied-chat-radius: 20px;
+  --allied-chat-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { color: var(--allied-chat-text); font: 14px/1.5 var(--allied-chat-font); }
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:where(button, textarea):focus-visible { outline: 2px solid var(--allied-chat-accent); outline-offset: 3px; }
+.allied-chat-launcher {
+  position: absolute;
+  inset: auto 8px 8px auto;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--allied-chat-accent-text);
+  background: var(--allied-chat-accent);
+  box-shadow: 0 5px 13px rgb(23 36 50 / 25%);
+}
+.allied-chat-launcher .allied-chat-icon { transform: scale(1.2); }
+.allied-chat-icon {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 14px;
+  margin-bottom: 3px;
+  border: 1.5px solid currentColor;
+  border-radius: 5px;
+}
+.allied-chat-icon::after {
+  position: absolute;
+  left: 3px;
+  bottom: -3px;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  background: var(--allied-chat-accent);
+  content: "";
+  transform: skewY(-32deg);
+}
+.allied-chat {
+  position: absolute;
+  inset: 5px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  overflow: hidden;
+  border: 1px solid var(--allied-chat-border);
+  border-radius: var(--allied-chat-radius);
+  background: var(--allied-chat-surface);
+  box-shadow: 0 5px 16px rgb(23 36 50 / 18%);
+}
+.allied-chat-header {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  min-width: 0;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--allied-chat-border);
+}
+.allied-chat-avatar {
+  display: grid;
+  flex: none;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--allied-chat-accent-text);
+  background: var(--allied-chat-accent);
+}
+.allied-chat-header h1 { margin: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 650; }
+.allied-chat-close {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  margin-left: auto;
+  border: 0;
+  border-radius: 9px;
+  color: var(--allied-chat-muted);
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+}
+.allied-chat-close:hover { background: var(--allied-chat-assistant); }
+.allied-chat-history { min-height: 0; padding: 17px 15px; overflow: auto; overscroll-behavior: contain; }
+.allied-chat-welcome p { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.025em; }
+.allied-chat-welcome span { color: var(--allied-chat-muted); }
+.allied-chat-message {
+  width: fit-content;
+  max-width: 86%;
+  margin: 0 0 11px;
+  padding: 9px 12px;
+  border-radius: 13px 13px 13px 4px;
+  background: var(--allied-chat-assistant);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.allied-chat-message--user {
+  margin-left: auto;
+  border-radius: 13px 13px 4px 13px;
+  color: var(--allied-chat-accent-text);
+  background: var(--allied-chat-accent);
+}
+.allied-chat-message--pending { opacity: .7; }
+.allied-chat-feedback { padding-inline: 15px; }
+.allied-chat-feedback p { margin: 0 0 7px; color: var(--allied-chat-muted); font-size: 13px; }
+.allied-chat-reset { margin-bottom: 7px; padding: 3px 0; border: 0; color: var(--allied-chat-accent); background: transparent; text-decoration: underline; }
+.allied-chat-composer { display: flex; gap: 8px; align-items: end; padding: 11px; border-top: 1px solid var(--allied-chat-border); }
+.allied-chat-composer textarea {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 96px;
+  padding: 10px 11px;
+  border: 1px solid var(--allied-chat-border);
+  border-radius: 10px;
+  color: var(--allied-chat-text);
+  background: var(--allied-chat-surface);
+  font-size: 16px;
+  resize: none;
+}
+.allied-chat-composer textarea::placeholder { color: var(--allied-chat-muted); }
+.allied-chat-composer button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--allied-chat-accent-text);
+  background: var(--allied-chat-accent);
+  font-weight: 650;
+}
+.allied-chat-composer button:disabled { opacity: .55; }
+.allied-chat-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

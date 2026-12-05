@@ -1,5 +1,6 @@
 import { Container, InjectionToken } from "@needle-di/core";
 import { ApiService } from "../modules/api/api.service.ts";
+import { WidgetService } from "../modules/api/widget/widget.service.ts";
 import { AuthService } from "../modules/auth/auth.service.ts";
 import { ChatService } from "../modules/chats/chat.service.ts";
 import { AutotestService } from "../modules/projects/autotests/autotests.service.ts";
@@ -34,4 +35,5 @@ export const container = new Container().bindAll(
     useFactory: deps => new AutotestService(deps.get(DATABASE), deps.get(DeploymentService), deps.get(SearchService)),
   },
   { provide: SourceService, useFactory: deps => new SourceService(deps.get(DATABASE), deps.get(AiService)) },
+  { provide: WidgetService, useFactory: deps => new WidgetService(deps.get(DATABASE), deps.get(ChatService)) },
 );

@@ -1,17 +1,20 @@
 import { getServerApi, getWorkspaceProject } from "../../../../../api/server";
 import { ApiKeys } from "./api-keys";
+import { WidgetSettings } from "./widget-settings";
 import styles from "./connect.module.css";
 
 export default async function ConnectPage({ params }: PageProps<"/projects/[id]/connect">) {
   const project = await getWorkspaceProject((await params).id);
   const { api } = await getServerApi();
-  const keys = await api["api-keys"].get();
+  const [keys, widget] = await Promise.all([api["api-keys"].get(), api.projects({ projectId: project.id }).widget.get()]);
   if (keys.error) throw new Error("Your API keys could not be loaded.");
+  if (widget.error) throw new Error("Your widget settings could not be loaded.");
 
   const chatsPath = `/api/v1/projects/${project.id}/chats`;
   return (
     <section className={`project-section ${styles.connect}`} aria-labelledby="connect-heading">
       <h2 id="connect-heading">Connect your chatbot</h2>
+      <WidgetSettings projectId={project.id} initialSettings={widget.data} />
       <ApiKeys initialKeys={keys.data} />
       <section className={styles.section} aria-labelledby="api-example-heading">
         <h3 id="api-example-heading">Server-side example</h3>
