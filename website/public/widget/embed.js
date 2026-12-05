@@ -28,12 +28,18 @@
     Object.assign(frame.style, {
       position: "fixed", right: "max(12px, env(safe-area-inset-right))", bottom: "max(12px, env(safe-area-inset-bottom))",
       border: "0", display: "block", background: "transparent", zIndex: "2147483000", colorScheme: "light",
-      maxWidth: "none", maxHeight: "none", margin: "0", padding: "0",
+      margin: "0", padding: "0",
     });
 
+    // Keep host-page iframe rules from overriding the widget's size.
+    frame.style.setProperty("min-width", "0", "important");
+    frame.style.setProperty("min-height", "0", "important");
+    frame.style.setProperty("max-width", "none", "important");
+    frame.style.setProperty("max-height", "none", "important");
+
     function resize(open) {
-      frame.style.width = open ? "min(430px, calc(100vw - 24px))" : "76px";
-      frame.style.height = open ? "min(660px, calc(100dvh - 24px))" : "76px";
+      frame.style.setProperty("width", open ? "min(430px, calc(100vw - 24px))" : "76px", "important");
+      frame.style.setProperty("height", open ? "min(660px, calc(100dvh - 24px))" : "76px", "important");
     }
 
     window.addEventListener("message", event => {
