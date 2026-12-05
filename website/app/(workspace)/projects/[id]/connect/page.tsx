@@ -13,6 +13,16 @@ export default async function ConnectPage({ params }: PageProps<"/projects/[id]/
     <section className={`project-section ${styles.connect}`} aria-labelledby="connect-heading">
       <h2 id="connect-heading">Connect your chatbot</h2>
       <ApiKeys initialKeys={keys.data} />
+      <section className={styles.section} aria-labelledby="api-example-heading">
+        <h3 id="api-example-heading">Server-side example</h3>
+        <p>Run the example with Bun or Node.js 22 or later. Set <code>ALLIED_API_URL</code> to this app’s origin and <code>ALLIED_API_KEY</code> to your key in your server environment.</p>
+        <a className="auth-switch" href="/examples/allied-chat.mjs" download>Download allied-chat.mjs</a>
+        <pre className={styles.example} tabIndex={0} aria-label="API example commands"><code>{`export ALLIED_PROJECT_ID=${project.id}
+CHAT_ID=$(bun allied-chat.mjs create "Support")
+bun allied-chat.mjs send "$CHAT_ID" "How do I return my order?"
+bun allied-chat.mjs history "$CHAT_ID"`}</code></pre>
+        <p className="subtle">Save the chat ID with the visitor’s session on your server to restore their conversation later.</p>
+      </section>
       <section className={styles.section} aria-labelledby="routes-heading">
         <h3 id="routes-heading">Chat endpoints</h3>
         <p>Send <code>Authorization: Bearer &lt;apiKey&gt;</code> with each request.</p>
