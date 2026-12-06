@@ -11,4 +11,4 @@ export const api = treaty<App>(baseUrl, {
       window.location.replace("/login");
     }
   },
-}).api;
+});

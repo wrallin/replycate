@@ -8,7 +8,7 @@ import { autotestsController } from "./modules/projects/autotests/autotests.cont
 import { sourceController } from "./modules/sources/source.controller.ts";
 
 // Elysia 1.4.32 cannot coerce Bun's native route params (elysiajs/elysia#2045).
-export const app = new Elysia({ prefix: "/api", systemRouter: false })
+export const app = new Elysia({ systemRouter: false })
   .onError(({ code, error, status }) => {
     if (error instanceof AIError) {
       console.error(error);
