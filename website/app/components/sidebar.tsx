@@ -4,24 +4,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { api } from "../../api/client";
-import type { Project } from "../../api/types";
+import { logout } from "../../api/auth/client";
+import type { getWorkspaceProjects } from "../../api/projects/server";
 import { Icon } from "./icons";
 import { Modal } from "./modal";
 import { Button } from "./ui/button";
 
-export function Sidebar({ projects }: { projects: Project[] }) {
+export function Sidebar({ projects }: { projects: Awaited<ReturnType<typeof getWorkspaceProjects>> }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
 
-  async function logout() {
+  async function signOut() {
     setSigningOut(true);
     setLogoutError("");
     try {
-      const { error } = await api.logout.post();
+      const { error } = await logout();
       if (!error) {
         window.location.replace("/login");
         return;
@@ -71,7 +71,7 @@ export function Sidebar({ projects }: { projects: Project[] }) {
         )}
       </nav>
       <div className="sidebar-footer">
-        <Button type="button" variant="plain" className="nav-link logout-button" disabled={signingOut} onClick={logout}>
+        <Button type="button" variant="plain" className="nav-link logout-button" disabled={signingOut} onClick={signOut}>
           <Icon name="logout" size={17} />
           {signingOut ? "Signing out…" : "Sign out"}
         </Button>

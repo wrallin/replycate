@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
-import type { Citation, Message } from "../../api/types";
+import type { getChatMessages } from "../../api/chats/server";
 import { Button } from "./ui/button";
+
+export type ChatMessages = NonNullable<Awaited<ReturnType<typeof getChatMessages>>["data"]>;
+export type Citation = { sectionId: number; sourceId: number; version: number; page: string | null; title: string | null };
 
 function isCitation(value: unknown): value is Citation {
   return typeof value === "object" && value !== null
@@ -36,7 +39,7 @@ function renderCitations(content: string, citations: unknown[], openCitation: (c
 }
 
 export function ChatMessage({ message, onOpenCitation, showMissingSources }: {
-  message: Message;
+  message: ChatMessages[number];
   onOpenCitation: (citation: Citation) => void;
   showMissingSources?: boolean;
 }) {

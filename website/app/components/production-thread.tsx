@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { Citation, Message } from "../../api/types";
-import { ChatMessage } from "./chat-message";
+import { ChatMessage, type ChatMessages, type Citation } from "./chat-message";
 import { SourceDialog } from "./source-dialog";
 import "./chat.css";
 import styles from "./production-chats.module.css";
 
-export function ProductionThread({ projectId, title, messages }: { projectId: number; title: string; messages: Message[] }) {
+export function ProductionThread({ projectId, title, messages }: { projectId: number; title: string; messages: ChatMessages }) {
   const [citation, setCitation] = useState<Citation | null>(null);
 
   return (

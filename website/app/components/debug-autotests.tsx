@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../api/client";
-import type { Autotest, AutotestFields, AutotestResult } from "../../api/types";
+import { createAutotest, deleteAutotest, runAutotest, updateAutotest } from "../../api/autotests/client";
+import type { getProjectAutotests } from "../../api/autotests/server";
 import { Icon } from "./icons";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/field";
 import styles from "./debug-autotests.module.css";
+
+type Autotest = NonNullable<Awaited<ReturnType<typeof getProjectAutotests>>["data"]>[number];
+type AutotestFields = Parameters<typeof createAutotest>[1];
+type AutotestResult = NonNullable<Awaited<ReturnType<typeof runAutotest>>["data"]>;
 
 type AutotestRun = { state: "running" } | { state: "error" } | { state: "finished"; result: AutotestResult; expanded: boolean };
 
@@ -119,7 +123,6 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
   hasStagedChanges: boolean;
   initialAutotests: Autotest[];
 }) {
-  const autotestsApi = api.projects({ projectId }).tests;
   const [tests, setTests] = useState(initialAutotests);
   const [editor, setEditor] = useState<string | null>(null);
   const [runs, setRuns] = useState<Record<string, AutotestRun>>({});
@@ -153,8 +156,8 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
 
   async function saveAutotest(autotestId: string | undefined, fields: AutotestFields) {
     const response = autotestId !== undefined
-      ? await autotestsApi({ autotestId }).put(fields)
-      : await autotestsApi.post(fields);
+      ? await updateAutotest(projectId, autotestId, fields)
+      : await createAutotest(projectId, fields);
     if (response.status === 409) {
       throw new Error("The tests changed. Reload this page and try again.");
     }
@@ -171,8 +174,8 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
     setEditor(null);
   }
 
-  async function deleteAutotest(test: Autotest) {
-    const response = await autotestsApi({ autotestId: test.id }).delete();
+  async function removeAutotest(test: Autotest) {
+    const response = await deleteAutotest(projectId, test.id);
     if (response.error) throw new Error("Couldn’t delete this test. Try again.");
     setTests((current) => current.filter((item) => item.id !== test.id));
     clearResult(test.id);
@@ -198,7 +201,7 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
         setProgress(`Running ${index + 1} of ${items.length}…`);
         setRuns((current) => ({ ...current, [test.id]: { state: "running" } }));
         try {
-          const response = await autotestsApi({ autotestId: test.id }).run.post({ revision });
+          const response = await runAutotest(projectId, test.id, revision);
           if (!mounted.current) break;
           if (response.status === 409) {
             setStale(true);
@@ -256,7 +259,7 @@ export function DebugAutotests({ projectId, revision, hasStagedChanges, initialA
               return (
                 <li key={test.id}>
                   <AutotestEditor test={test} onSave={fields => saveAutotest(test.id, fields)}
-                    onDelete={() => deleteAutotest(test)} onClose={() => setEditor(null)} />
+                    onDelete={() => removeAutotest(test)} onClose={() => setEditor(null)} />
                 </li>
               );
             }

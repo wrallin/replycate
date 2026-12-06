@@ -1,22 +1,20 @@
 import Link from "next/link";
-import { getServerApi, getWorkspaceProject } from "../../../../../api/server";
+import { getChatMessages, getProductionChats } from "../../../../../api/chats/server";
+import { getWorkspaceProject } from "../../../../../api/projects/server";
 import { Icon } from "../../../../components/icons";
 import { ProductionThread } from "../../../../components/production-thread";
 import styles from "../../../../components/production-chats.module.css";
 
 export default async function ProductionPage({ params, searchParams }: PageProps<"/projects/[id]/production">) {
   const project = await getWorkspaceProject((await params).id);
-  const { api } = await getServerApi();
-  const chatsApi = api.projects({ projectId: project.id }).chats;
   const query = await searchParams;
   const noSources = query.noSources === "1";
-  const filter = noSources ? { noSources: "1" as const } : {};
-  const result = await chatsApi.prod.get({ query: filter });
+  const result = await getProductionChats(project.id, noSources);
   if (result.error) throw new Error("Unable to load production chats.");
 
   const chats = result.data;
   const active = chats.find((chat) => String(chat.id) === query.chat);
-  const messages = active ? await chatsApi({ chatId: active.id }).messages.get() : null;
+  const messages = active ? await getChatMessages(project.id, active.id) : null;
   if (messages?.error && messages.status !== 404) throw new Error("Unable to load this conversation.");
 
   const path = `/projects/${project.id}/production`;

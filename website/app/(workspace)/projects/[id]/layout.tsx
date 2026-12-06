@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { getProjectDeployment, getWorkspaceProject } from "../../../../api/server";
+import { getProjectDeployment, getWorkspaceProject } from "../../../../api/projects/server";
 import { ProjectDeployment } from "../../../components/project-deployment";
 import { ProjectSettingsButton } from "../../../components/project-buttons";
 import { ProjectTabs } from "../../../components/project-tabs";

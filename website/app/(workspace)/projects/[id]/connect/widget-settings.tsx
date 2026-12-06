@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../../../../api/client";
+import { updateWidgetSettings } from "../../../../../api/connections/client";
+import type { getWidgetSettings } from "../../../../../api/connections/server";
 import { Modal } from "../../../../components/modal";
 import { Button } from "../../../../components/ui/button";
 import { Textarea } from "../../../../components/ui/field";
 import styles from "./connect.module.css";
 
-type Settings = { widgetId: string | null; enabled: boolean };
-
-export function WidgetSettings({ projectId, initialSettings }: { projectId: number; initialSettings: Settings }) {
+export function WidgetSettings({ projectId, initialSettings }: { projectId: number; initialSettings: NonNullable<Awaited<ReturnType<typeof getWidgetSettings>>["data"]> }) {
   const [settings, setSettings] = useState(initialSettings);
   const [origin, setOrigin] = useState("");
   const [pending, setPending] = useState(false);
@@ -30,7 +29,7 @@ export function WidgetSettings({ projectId, initialSettings }: { projectId: numb
     setError("");
     setNotice("");
     try {
-      const result = await api.projects({ projectId }).widget.put({ enabled });
+      const result = await updateWidgetSettings(projectId, enabled);
       if (result.error) throw result.error;
       setSettings(result.data);
       setConfirmDisable(false);

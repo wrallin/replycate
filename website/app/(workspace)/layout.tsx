@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { getWorkspaceProjects } from "../../api/server";
+import { getWorkspaceProjects } from "../../api/projects/server";
 import { Sidebar } from "../components/sidebar";
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { maxUploadBytes } from "@allied-chatting/backend/upload-policy";
-import { api } from "../../api/client";
-import type { Document, Version } from "../../api/types";
+import { archiveSources, readSource, readSourceVersions, updateSource } from "../../api/sources/client";
 import { Icon } from "./icons";
 import { Modal } from "./modal";
 import { fileIssue, formatMaterialDate, materialError } from "./material-utils";
@@ -22,9 +21,9 @@ export function SourceDialog({ projectId, sourceId, version, versionTitle, secti
 }) {
   const [selected, setSelected] = useState(version);
   const [revision, setRevision] = useState(0);
-  const [versions, setVersions] = useState<Version[]>([]);
+  const [versions, setVersions] = useState<NonNullable<Awaited<ReturnType<typeof readSourceVersions>>["data"]>>([]);
   const [historyFailed, setHistoryFailed] = useState(false);
-  const [document, setDocument] = useState<Document | null>(null);
+  const [document, setDocument] = useState<Awaited<ReturnType<typeof readSource>>["data"]>(null);
   const [readError, setReadError] = useState("");
   const [mode, setMode] = useState<"read" | "edit" | "archive">("read");
   const [draft, setDraft] = useState("");
@@ -39,7 +38,7 @@ export function SourceDialog({ projectId, sourceId, version, versionTitle, secti
     if (versionTitle) return;
     let active = true;
     setHistoryFailed(false);
-    api.projects({ projectId }).sources({ sourceId }).versions.get().then(({ data, error }) => {
+    readSourceVersions(projectId, sourceId).then(({ data, error }) => {
       if (!active) return;
       if (error) setHistoryFailed(true);
       else setVersions(data);
@@ -51,9 +50,7 @@ export function SourceDialog({ projectId, sourceId, version, versionTitle, secti
     let active = true;
     setDocument(null);
     setReadError("");
-    const source = api.projects({ projectId }).sources({ sourceId });
-    const request = selected === undefined ? source.get() : source.versions({ number: selected }).get();
-    request.then(({ data, error }) => {
+    readSource(projectId, sourceId, selected).then(({ data, error }) => {
       if (!active) return;
       if (error) setReadError("Couldn’t open this material.");
       else setDocument(data);
@@ -96,10 +93,8 @@ export function SourceDialog({ projectId, sourceId, version, versionTitle, secti
     setFeedback("");
     setWorking(true);
     try {
-      const source = api.projects({ projectId }).sources({ sourceId });
-      const { error, data } = file
-        ? await source.put({ file })
-        : await source.put({ title: document.title, text: draft });
+      const body = file ? { file } : { title: document.title, text: draft };
+      const { error, data } = await updateSource(projectId, sourceId, body);
       if (error || !data) {
         setEditError(materialError(error, "Couldn’t save this version. Try again."));
         return;
@@ -123,7 +118,7 @@ export function SourceDialog({ projectId, sourceId, version, versionTitle, secti
     setEditError("");
     setWorking(true);
     try {
-      const { error } = await api.projects({ projectId }).sources.delete({ ids: [sourceId] });
+      const { error } = await archiveSources(projectId, [sourceId]);
       if (error) {
         setEditError(materialError(error, "Couldn’t archive this material. Try again."));
         return;

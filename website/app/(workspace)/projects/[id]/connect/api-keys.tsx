@@ -1,20 +1,18 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { api } from "../../../../../api/client";
+import { issueApiKey, revokeApiKey } from "../../../../../api/connections/client";
+import type { getApiKeys } from "../../../../../api/connections/server";
 import { Modal } from "../../../../components/modal";
 import { Button } from "../../../../components/ui/button";
 import { Input, Select } from "../../../../components/ui/field";
 import styles from "./connect.module.css";
 
-type Key = { id: number; expiresAt: string | null };
-type IssuedKey = Key & { apiKey: string };
-
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
-export function ApiKeys({ initialKeys }: { initialKeys: Key[] }) {
+export function ApiKeys({ initialKeys }: { initialKeys: NonNullable<Awaited<ReturnType<typeof getApiKeys>>["data"]> }) {
   const [keys, setKeys] = useState(initialKeys);
-  const [issued, setIssued] = useState<IssuedKey | null>(null);
+  const [issued, setIssued] = useState<Awaited<ReturnType<typeof issueApiKey>>["data"]>(null);
   const [revokeId, setRevokeId] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -31,7 +29,7 @@ export function ApiKeys({ initialKeys }: { initialKeys: Key[] }) {
     setNotice("");
     setError("");
     try {
-      const result = await api["api-keys"].post({ ttl });
+      const result = await issueApiKey(ttl);
       if (result.error) throw result.error;
       const { id, expiresAt, apiKey } = result.data;
       setKeys(previous => [{ id, expiresAt }, ...previous]);
@@ -64,7 +62,7 @@ export function ApiKeys({ initialKeys }: { initialKeys: Key[] }) {
     setNotice("");
     setError("");
     try {
-      const result = await api["api-keys"]({ keyId: revokeId }).delete();
+      const result = await revokeApiKey(revokeId);
       if (result.error && result.status !== 404) throw result.error;
       setKeys(previous => previous.filter(key => key.id !== revokeId));
       if (issued?.id === revokeId) {

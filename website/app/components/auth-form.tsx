@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { api } from "../../api/client";
+import { authenticate } from "../../api/auth/client";
 import { Button } from "./ui/button";
 import { Input } from "./ui/field";
 
@@ -26,7 +26,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
     setBusy(true);
     setError("");
     try {
-      const result = register ? await api.register.post(credentials) : await api.login.post(credentials);
+      const result = await authenticate(mode, credentials);
       if (!result.error) {
         window.location.replace("/projects");
         return;

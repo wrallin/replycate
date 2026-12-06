@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getWorkspaceProjects } from "../../../api/server";
+import { getWorkspaceProjects } from "../../../api/projects/server";
 import { Icon } from "../../components/icons";
 import { FirstProjectForm, NewProjectButton } from "../../components/project-buttons";
 

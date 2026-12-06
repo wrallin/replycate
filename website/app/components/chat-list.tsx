@@ -1,10 +1,12 @@
 import Link from "next/link";
-import type { Chat } from "../../api/types";
+import type { getTestChats } from "../../api/chats/server";
 import { Icon } from "./icons";
+
+export type TestChats = NonNullable<Awaited<ReturnType<typeof getTestChats>>["data"]>;
 
 export function ChatList({ projectId, chats, currentId, onSelect }: {
   projectId: number;
-  chats: Chat[];
+  chats: TestChats;
   currentId?: number;
   onSelect: () => void;
 }) {

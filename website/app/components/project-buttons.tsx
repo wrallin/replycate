@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { api } from "../../api/client";
-import type { Project } from "../../api/types";
+import { createProject, deleteProject, renameProject } from "../../api/projects/client";
+import type { getWorkspaceProject } from "../../api/projects/server";
 import { Icon } from "./icons";
 import { NameDialog } from "./name-dialog";
 import { Button } from "./ui/button";
@@ -11,8 +11,8 @@ import { Input } from "./ui/field";
 
 function useCreateProject() {
   const router = useRouter();
-  return async function createProject(name: string) {
-    const { data: project, error } = await api.projects.post({ name });
+  return async function createAndOpenProject(name: string) {
+    const { data: project, error } = await createProject(name);
     if (error) throw new Error("Your project couldn’t be created. Please try again.");
     router.push(`/projects/${project.id}`);
     router.refresh();
@@ -69,19 +69,19 @@ export function NewProjectButton() {
   );
 }
 
-export function ProjectSettingsButton({ project }: { project: Project }) {
+export function ProjectSettingsButton({ project }: { project: Awaited<ReturnType<typeof getWorkspaceProject>> }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
   async function rename(name: string) {
-    const { error } = await api.projects({ projectId: project.id }).patch({ name });
+    const { error } = await renameProject(project.id, name);
     if (error) throw new Error("Your changes couldn’t be saved.");
     setOpen(false);
     router.refresh();
   }
 
   async function remove() {
-    const { error } = await api.projects({ projectId: project.id }).delete();
+    const { error } = await deleteProject(project.id);
     if (error) throw new Error("This project couldn’t be deleted.");
     setOpen(false);
     router.push("/projects");

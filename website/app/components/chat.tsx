@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import type { Chat, Citation, Message } from "../../api/types";
-import { api } from "../../api/client";
-import type { Project } from "../../api/types";
-import { ChatList } from "./chat-list";
-import { ChatMessage } from "./chat-message";
+import { createChat, deleteChat, readChatMessages, renameChat, sendChatMessage } from "../../api/chats/client";
+import type { getWorkspaceProject } from "../../api/projects/server";
+import { ChatList, type TestChats } from "./chat-list";
+import { ChatMessage, type ChatMessages, type Citation } from "./chat-message";
 import { Icon } from "./icons";
 import { Modal } from "./modal";
 import { NameDialog } from "./name-dialog";
@@ -17,16 +16,15 @@ import { Textarea } from "./ui/field";
 import "./chat.css";
 
 export function ChatView({ chat, chats, project, sourceCount, initialMessages }: {
-  chat?: Chat;
-  chats: Chat[];
-  project: Project;
+  chat?: TestChats[number];
+  chats: TestChats;
+  project: Awaited<ReturnType<typeof getWorkspaceProject>>;
   sourceCount: number;
-  initialMessages: Message[];
+  initialMessages: ChatMessages;
 }) {
   const router = useRouter();
-  const chatsApi = api.projects({ projectId: project.id }).chats;
   const projectPath = `/projects/${project.id}`;
-  const [created, setCreated] = useState<Chat>();
+  const [created, setCreated] = useState<TestChats[number]>();
   const conversation = chat ?? created;
   const [messages, setMessages] = useState(initialMessages);
   const [text, setText] = useState("");
@@ -69,7 +67,7 @@ export function ChatView({ chat, chats, project, sourceCount, initialMessages }:
       let active = conversation;
       if (!active) {
         const title = Array.from(content).slice(0, 70).join("");
-        const result = await chatsApi.post({ title });
+        const result = await createChat(project.id, title);
         if (result.error) {
           restoreInput("We couldn’t start a conversation. Try sending your question again.");
           return;
@@ -78,10 +76,9 @@ export function ChatView({ chat, chats, project, sourceCount, initialMessages }:
         setCreated(active);
       }
 
-      const messagesApi = chatsApi({ chatId: active.id }).messages;
-      const reply = await messagesApi.post({ content });
+      const reply = await sendChatMessage(project.id, active.id, content);
       if (reply.status === 409) {
-        const latest = await messagesApi.get();
+        const latest = await readChatMessages(project.id, active.id);
         if (latest.data) {
           setMessages(latest.data);
           restoreInput("New messages arrived in this chat. Review them and send your question again.");
@@ -121,7 +118,7 @@ export function ChatView({ chat, chats, project, sourceCount, initialMessages }:
 
   async function rename(title: string) {
     if (!conversation) return;
-    const result = await chatsApi({ chatId: conversation.id }).patch({ title });
+    const result = await renameChat(project.id, conversation.id, title);
     if (result.error) throw new Error("We couldn’t rename this conversation. Try again.");
     if (!chat) setCreated(result.data);
     setPanel(null);
@@ -130,7 +127,7 @@ export function ChatView({ chat, chats, project, sourceCount, initialMessages }:
 
   async function remove() {
     if (!conversation) return;
-    const result = await chatsApi({ chatId: conversation.id }).delete();
+    const result = await deleteChat(project.id, conversation.id);
     if (result.error) throw new Error("We couldn’t delete this conversation. Try again.");
     setPanel(null);
     setCreated(undefined);

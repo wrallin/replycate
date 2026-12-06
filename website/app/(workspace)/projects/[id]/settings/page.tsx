@@ -1,4 +1,4 @@
-import { getWorkspaceProject } from "../../../../../api/server";
+import { getWorkspaceProject } from "../../../../../api/projects/server";
 import { ProjectPromptForm } from "../../../../components/project-prompt-form";
 
 export default async function ProjectSettingsPage({ params }: PageProps<"/projects/[id]/settings">) {

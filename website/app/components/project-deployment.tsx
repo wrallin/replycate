@@ -2,17 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { api } from "../../api/client";
-import type { Deployment } from "../../api/types";
+import { publishProject, readProjectDeployment } from "../../api/projects/client";
+import type { getProjectDeployment } from "../../api/projects/server";
 import { Icon } from "./icons";
 import { Modal } from "./modal";
 import { SourceDialog } from "./source-dialog";
 import { Button } from "./ui/button";
 import styles from "./project-deployment.module.css";
 
-export function ProjectDeployment({ projectId, deployment }: { projectId: number; deployment: Deployment }) {
+export function ProjectDeployment({ projectId, deployment }: { projectId: number; deployment: Awaited<ReturnType<typeof getProjectDeployment>> }) {
   const router = useRouter();
-  const [review, setReview] = useState<Deployment | null>(null);
+  const [review, setReview] = useState<typeof deployment | null>(null);
   const [reading, setReading] = useState<{ sourceId: number; version: number; title: string } | null>(null);
   const [pending, setPending] = useState<"review" | "deploy" | null>(null);
   const [refreshing, refresh] = useTransition();
@@ -27,7 +27,7 @@ export function ProjectDeployment({ projectId, deployment }: { projectId: number
     setNotice("");
     setReview(deployment);
     try {
-      const latest = await api.projects({ projectId }).deployment.get();
+      const latest = await readProjectDeployment(projectId);
       if (latest.error) throw latest.error;
       setReview(latest.data);
       if (latest.data.revision !== deployment.revision) refresh(() => router.refresh());
@@ -43,9 +43,9 @@ export function ProjectDeployment({ projectId, deployment }: { projectId: number
     setPending("deploy");
     setNotice("");
     try {
-      const result = await api.projects({ projectId }).publish.post({ revision: review.revision });
+      const result = await publishProject(projectId, review.revision);
       if (result.status === 409) {
-        const latest = await api.projects({ projectId }).deployment.get();
+        const latest = await readProjectDeployment(projectId);
         if (latest.error) throw latest.error;
         setReview(latest.data);
         setNotice("The staged changes were updated. Review the current list before deploying.");

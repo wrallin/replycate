@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
-import { api } from "../../api/client";
+import { createSource } from "../../api/sources/client";
 import { maxUploadBytes } from "@allied-chatting/backend/upload-policy";
 import { fileIssue, materialError } from "./material-utils";
 import { Icon } from "./icons";
@@ -50,7 +50,7 @@ export function MaterialUpload({ projectId, empty, children }: { projectId: numb
           return;
         }
         const body = file.webkitRelativePath ? { file, path } : { file };
-        const { data, error } = await api.projects({ projectId }).sources.post(body);
+        const { data, error } = await createSource(projectId, body);
         if (error || !data) {
           outcome.failures.push(`${path} — ${materialError(error, "Import failed.")}`);
         } else if (data.unchanged) {
@@ -188,7 +188,7 @@ function PasteMaterial({ projectId, onClose, onSave }: {
     setSaving(true);
     setErrorMessage("");
     try {
-      const { error, data } = await api.projects({ projectId }).sources.post({ title: title.trim(), text });
+      const { error, data } = await createSource(projectId, { title: title.trim(), text });
       if (error || !data) setErrorMessage(materialError(error, "Couldn’t save this material. Try again."));
       else onSave(data.unchanged);
     } catch {

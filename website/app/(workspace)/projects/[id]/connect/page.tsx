@@ -1,12 +1,12 @@
-import { getServerApi, getWorkspaceProject } from "../../../../../api/server";
+import { getApiKeys, getWidgetSettings } from "../../../../../api/connections/server";
+import { getWorkspaceProject } from "../../../../../api/projects/server";
 import { ApiKeys } from "./api-keys";
 import { WidgetSettings } from "./widget-settings";
 import styles from "./connect.module.css";
 
 export default async function ConnectPage({ params }: PageProps<"/projects/[id]/connect">) {
   const project = await getWorkspaceProject((await params).id);
-  const { api } = await getServerApi();
-  const [keys, widget] = await Promise.all([api["api-keys"].get(), api.projects({ projectId: project.id }).widget.get()]);
+  const [keys, widget] = await Promise.all([getApiKeys(), getWidgetSettings(project.id)]);
   if (keys.error) throw new Error("Your API keys could not be loaded.");
   if (widget.error) throw new Error("Your widget settings could not be loaded.");
 

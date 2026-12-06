@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { api } from "../../api/client";
-import type { SearchHit, Source } from "../../api/types";
+import { archiveSources, searchSources } from "../../api/sources/client";
+import type { getProjectSources } from "../../api/sources/server";
 import { Icon } from "./icons";
 import { MaterialUpload } from "./material-upload";
 import { formatMaterialDate, materialError } from "./material-utils";
@@ -12,6 +12,8 @@ import { SourceDialog } from "./source-dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/field";
 import "./documents.css";
+
+type Source = NonNullable<Awaited<ReturnType<typeof getProjectSources>>["data"]>[number];
 
 type OpenDocument = { sourceId: number; version?: number; sectionId?: number };
 
@@ -44,7 +46,7 @@ function MaterialLibrary({ projectId, sources, stagedIds, onOpen }: {
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [hits, setHits] = useState<Awaited<ReturnType<typeof searchSources>>["data"]>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectables, setSelectables] = useState<Selectable[]>(() =>
@@ -80,7 +82,7 @@ function MaterialLibrary({ projectId, sources, stagedIds, onOpen }: {
     setLoading(true);
     setError("");
     try {
-      const result = await api.projects({ projectId }).search.get({ query: { query: query.trim() } });
+      const result = await searchSources(projectId, query.trim());
       if (id !== requestId.current) return;
       if (result.error) setError("Couldn’t search your materials. Try again.");
       else setHits(result.data);
@@ -103,7 +105,7 @@ function MaterialLibrary({ projectId, sources, stagedIds, onOpen }: {
     setArchiving(true);
     setArchiveError("");
     try {
-      const { error } = await api.projects({ projectId }).sources.delete({ ids: selectedIds });
+      const { error } = await archiveSources(projectId, selectedIds);
       if (error) {
         setArchiveError(materialError(error, "Couldn’t archive the selected materials. Try again."));
         return;

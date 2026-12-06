@@ -1,12 +1,12 @@
-import { getProjectDeployment, getServerApi, getWorkspaceProject } from "../../../../../api/server";
+import { getProjectAutotests } from "../../../../../api/autotests/server";
+import { getProjectDeployment, getWorkspaceProject } from "../../../../../api/projects/server";
 import { DebugTabs } from "../../../../components/debug-tabs";
 import { DebugAutotests } from "../../../../components/debug-autotests";
 
 export default async function ProjectAutotestsPage({ params }: PageProps<"/projects/[id]/tests">) {
   const project = await getWorkspaceProject((await params).id);
-  const { api } = await getServerApi();
   const [tests, deployment] = await Promise.all([
-    api.projects({ projectId: project.id }).tests.get(), getProjectDeployment(project.id),
+    getProjectAutotests(project.id), getProjectDeployment(project.id),
   ]);
   if (tests.error) throw new Error("Couldn’t load the tests.");
 

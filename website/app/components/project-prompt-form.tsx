@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { api } from "../../api/client";
+import { saveProjectPrompt } from "../../api/projects/client";
 import { Button, ButtonLink } from "./ui/button";
 import { Textarea } from "./ui/field";
 
@@ -30,9 +30,8 @@ export function ProjectPromptForm({ projectId, livePrompt, draftPrompt }: Props)
     setError("");
     setNotice("");
 
-    const project = api.projects({ projectId });
     try {
-      const result = await project["system-prompt"].put({ systemPrompt: nextPrompt });
+      const result = await saveProjectPrompt(projectId, nextPrompt);
       if (result.status === 409) {
         setError("Instructions changed. Reload this page and try again.");
         return;
