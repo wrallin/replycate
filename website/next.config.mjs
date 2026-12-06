@@ -2,7 +2,7 @@ const apiUrl = process.env.API_URL || "http://localhost:3002";
 
 export default {
   devIndicators: false,
-  allowedDevOrigins: ["127.0.0.1"],
+  allowedDevOrigins: ["127.0.0.1", "replycate.cfd"],
   experimental: { proxyTimeout: 250_000, proxyClientMaxBodySize: "11mb" },
   async headers() {
     return [{
